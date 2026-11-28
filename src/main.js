@@ -50,10 +50,11 @@ async function handoff(user) {
 }
 function render(user) {
   root.replaceChildren();
-  const header = el('header', {}, el('strong', {}, 'SCRUM TOOLS'), el('span', {}, 'Votre équipe. Votre sprint.'));
+  const header = el('header', {}, el('a', {href:'/',class:'portal-home'}, 'SCRUM TOOLS'), el('span', {}, 'Votre équipe. Votre sprint.'));
   if (user) header.append(button('Se déconnecter', () => run(() => signOut(auth)), 'secondary'));
   root.append(header);
   const section = el('section', {class:'panel'});
+  section.append(el('a',{href:'/',class:'link'},'← Retour à l’accueil'));
   root.append(section, el('p', {id:'status', role:'status'}));
   if (user && !user.emailVerified) {
     section.append(el('h1', {}, 'Vérifiez votre adresse email'), el('p', {}, 'Ouvrez le lien reçu par email, puis revenez ici.'),
@@ -64,7 +65,7 @@ function render(user) {
   if (user) {
     section.append(el('h1', {}, 'Choisissez votre univers de rétrospective'), el('p', {}, 'Une équipe, un sprint, une nouvelle aventure.'));
     if (validRequest) {
-      section.append(button('Reprendre la rétro demandée', ()=>handoff(user)),el('a',{class:'link',href:'/'},'Choisir un autre univers'));
+      section.append(button('Reprendre la rétro demandée', ()=>handoff(user)),el('a',{class:'link',href:'/?app=1'},'Choisir un autre univers'));
       queueMicrotask(()=>handoff(user));
       return;
     }

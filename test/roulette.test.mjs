@@ -94,3 +94,9 @@ test('evaluateSpinEasing accelerates progressively at start and decelerates smoo
     `Expected natural deceleration (${vLate} < ${vMid * 0.35})`
   );
 });
+
+ test('same first name and initial remain distinguishable',()=>{
+ const list=parseParticipants('Alice Martin <alice.m@corp.fr>, Alice Moreau <alice.mo@corp.fr>');
+ assert.equal(list.length,2);
+ assert.equal(new Set(list.map(p=>p.label)).size,2);
+ });

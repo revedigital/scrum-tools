@@ -940,7 +940,8 @@ export async function mountRoulette(rootElement, initialMode = 'daily') {
       const meta = document.createElement('span');
       meta.className = 'roulette-history-meta';
       const modeLabel = entry.mode === 'retro' ? tr.modeRetro : tr.modeDaily;
-      meta.textContent = `${modeLabel} · ${entry.time}`;
+      const date=typeof entry.time==='string'&&entry.time.includes('T')?new Date(entry.time):null;
+      meta.textContent = `${modeLabel} · ${date&&!Number.isNaN(date.getTime())?date.toLocaleString(state.lang==='zh'?'zh-CN':state.lang==='ja'?'ja-JP':state.lang,{dateStyle:'short',timeStyle:'short'}):entry.time}`;
 
       li.append(name, meta);
       historyList.append(li);
@@ -970,9 +971,7 @@ export async function mountRoulette(rootElement, initialMode = 'daily') {
     modalExcludeBtn.hidden = !state.elimination;
 
     const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
+    const timeStr = now.toISOString();
     state.history = [
       { name: winner.label, mode: state.mode, time: timeStr },
       ...state.history,

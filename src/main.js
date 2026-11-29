@@ -7,6 +7,8 @@ const config = { apiKey: import.meta.env.VITE_FIREBASE_API_KEY, authDomain: impo
 const auth = getAuth(initializeApp(config));
 auth.useDeviceLanguage();
 const q = new URLSearchParams(location.search);
+const returnPath=q.get('return');
+const safeReturn=returnPath&&(/^\/p\/[A-F0-9]{12}$/.test(returnPath)||['/?poker=1','/?roulette=daily','/?roulette=retro'].includes(returnPath))?returnPath:null;
 const requested = q.get('tool');
 const challenge = q.get('challenge');
 const state = q.get('state');
@@ -63,6 +65,7 @@ function render(user) {
     return;
   }
   if (user) {
+    if(safeReturn&&!validRequest){location.replace(safeReturn);return;}
     section.append(el('h1', {}, 'Choisissez votre univers de rétrospective'), el('p', {}, 'Une équipe, un sprint, une nouvelle aventure.'));
     if (validRequest) {
       section.append(button('Reprendre la rétro demandée', ()=>handoff(user)),el('a',{class:'link',href:'/?app=1'},'Choisir un autre univers'));
@@ -75,7 +78,7 @@ function render(user) {
       card.append(tool.url ? el('a',{class:'cta',href:tool.url+(tool.url.includes('?')?'&':'?')+'sso_start=1'},'Lancer la rétro') : el('button',{disabled:'',type:'button'},'Lancer la rétro'));
       grid.append(card);
     }
-    section.append(grid);
+    section.append(grid,el('div',{class:'grid'},el('a',{class:'cta',href:'/?roulette=daily'},'Roulette du Daily'),el('a',{class:'cta',href:'/?roulette=retro'},'Roulette de la rétro'),el('a',{class:'cta',href:'/?poker=1'},'Planning Poker')));
     if(catalogError) status('Catalogue indisponible. Réessayez plus tard.');
     return;
   }

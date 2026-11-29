@@ -408,12 +408,14 @@ export function parseParticipants(rawInput) {
     firstNameCounts[k] = (firstNameCounts[k] || 0) + 1;
   }
 
+  const labels = new Map();
   return parsed.map((item, idx) => {
     const count = firstNameCounts[item.firstName.toLowerCase()];
-    const label =
+    let label =
       count > 1 && item.lastInitial
         ? `${item.firstName} ${item.lastInitial}.`
         : item.firstName;
+    const n=(labels.get(label)||0)+1;labels.set(label,n);if(n>1)label+=' ('+n+')';
     return {
       id: `p-${idx}-${item.key}`,
       label,

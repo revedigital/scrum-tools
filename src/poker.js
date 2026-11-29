@@ -1,4 +1,5 @@
 import './poker.css';
+import { currentAccount, toolRequest } from './tools-client.js';
 import {
   FIBONACCI_OPTIONS,
   POKER_TRANSLATIONS,
@@ -177,7 +178,7 @@ function avatarSvg(type) {
 
 export function mountPoker(rootElement) {
   const params = new URLSearchParams(window.location.search);
-  const urlSession = sanitizeSessionCode(params.get('session') || '');
+  const urlSession = sanitizeSessionCode(window.location.pathname.match(/^\/p\/([A-F0-9]{12})$/)?.[1] || params.get('session') || '');
   const savedProfile = readStore(STORAGE.profile, {
     name: '',
     email: '',
@@ -214,7 +215,9 @@ export function mountPoker(rootElement) {
   };
 
   const audio = createPokerAudio();
+  let sessionToken = null, poll = null, pending = false, revision = -1, round = 0, host = false, account = null;
   let channel = null;
+  currentAccount().then(u=>{account=u; if(u && state.step==='login' && !state.draftName){state.draftName=u.displayName||'';render();}});
   let timerInterval = null;
   let botTimeouts = [];
   let toastTimeout = null;
@@ -269,48 +272,31 @@ export function mountPoker(rootElement) {
     }
   }
 
-  function sessionStorageKey(code) {
-    return `${STORAGE.sessionPrefix}${code}`;
-  }
-
-  function persistSession(broadcast = true) {
-    if (state.isDemo || !state.sessionCode) return;
-    const payload = {
-      participants: state.participants,
-      votes: state.votes,
-      revealed: state.revealed,
-      mode: state.mode,
-      storyTitle: state.storyTitle,
-      history: state.history,
-      updatedAt: Date.now(),
-    };
-    writeStore(sessionStorageKey(state.sessionCode), payload);
-    if (broadcast && channel) {
-      channel.postMessage({ type: 'sync', payload });
-    }
-  }
-
-  function applyRemoteSession(payload) {
-    if (!payload) return;
-    const wasRevealed = state.revealed;
-    state.participants = Array.isArray(payload.participants)
-      ? payload.participants
-      : state.participants;
-    state.votes = Array.isArray(payload.votes) ? payload.votes : [];
-    state.revealed = Boolean(payload.revealed);
-    state.mode = payload.mode === 'tshirt' ? 'tshirt' : 'fibonacci';
-    if (typeof payload.storyTitle === 'string') {
-      state.storyTitle = payload.storyTitle;
-    }
-    if (Array.isArray(payload.history)) {
-      state.history = payload.history;
-    }
-    if (!wasRevealed && state.revealed) {
-      audio.play('reveal', state.soundEnabled);
-    }
+  function applyRemoteSession(room) {
+    if(room.revision < revision) return;
+    const wasRevealed=state.revealed;
+    revision=room.revision; round=room.round; host=room.host;
+    state.currentUser=room.currentUser; state.participants=room.participants;
+    state.votes=room.votes; state.revealed=room.revealed; state.mode=room.mode;
+    state.storyTitle=room.storyTitle; state.history=room.history;
+    if(!wasRevealed&&state.revealed)audio.play('reveal',state.soundEnabled);
     render();
   }
-
+  async function refresh(){
+    if(pending||state.step!=='vote'||state.isDemo||!sessionToken)return;
+    try{const room=await toolRequest('/api/poker/'+state.sessionCode,{token:sessionToken});
+      if(!pending&&state.step==='vote'&&!state.isDemo&&room.revision>revision && document.activeElement?.id!=='poker-story-title') applyRemoteSession(room);
+    }catch(e){if(e.status===401||e.status===404){stopSync();state.step='login';state.loginError='Session expirée. Rejoignez à nouveau.';render();}else showToast('Connexion serveur interrompue. Nouvelle tentative automatique.');}
+  }
+  function stopSync(){if(poll)clearInterval(poll);poll=null;sessionToken=null;}
+  async function action(action,value){
+    if(pending||!sessionToken)return;
+    pending=true;
+    try{const room=await toolRequest('/api/poker/'+state.sessionCode+'/action',{method:'POST',token:sessionToken,body:{action,value,round}});if(action!=='leave')applyRemoteSession(room);}
+    catch(e){showToast(e.status===403?'Action réservée à l’animateur.':'Modification non enregistrée. Réessayez.');}
+    finally{pending=false;}
+  }
+  function persistSession(){ /* Demo only; remote changes use explicit actions. */ }
   function scheduleBots() {
     clearBotTimers();
     if (!state.isDemo || state.step !== 'vote' || state.revealed) return;
@@ -364,6 +350,7 @@ export function mountPoker(rootElement) {
   }
 
   function joinDemo() {
+    stopSync();
     const cleanName = state.draftName.trim() || 'Camille';
     writeStore(STORAGE.profile, {
       name: cleanName,
@@ -397,78 +384,24 @@ export function mountPoker(rootElement) {
     scheduleBots();
   }
 
-  function joinSession() {
-    const cleanName = state.draftName.trim();
-    const cleanCode = sanitizeSessionCode(state.sessionCode);
-    if (!cleanName || !cleanCode) {
-      state.loginError = t().login.errorRequired;
-      render();
-      return;
-    }
-
-    writeStore(STORAGE.profile, {
-      name: cleanName,
-      email: state.draftEmail.trim(),
-      avatar: state.draftAvatar,
-    });
-
-    const userId = `u-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Math.random()
-      .toString(36)
-      .slice(2, 6)}`;
-    const me = {
-      id: userId,
-      name: cleanName,
-      email: state.draftEmail.trim(),
-      avatar: state.draftAvatar,
-      isBot: false,
-    };
-
-    state.isDemo = false;
-    state.sessionCode = cleanCode;
-    state.currentUser = me;
-    state.loginError = null;
-
-    const existing = readStore(sessionStorageKey(cleanCode), null);
-    if (existing && Array.isArray(existing.participants)) {
-      const merged = existing.participants.some((p) => p.name === me.name)
-        ? existing.participants.map((p) => (p.name === me.name ? me : p))
-        : [...existing.participants, me];
-      state.participants = merged;
-      state.votes = Array.isArray(existing.votes) ? existing.votes : [];
-      state.revealed = Boolean(existing.revealed);
-      state.mode = existing.mode === 'tshirt' ? 'tshirt' : 'fibonacci';
-      state.storyTitle = existing.storyTitle || '';
-      state.history = Array.isArray(existing.history) ? existing.history : [];
-    } else {
-      state.participants = [me];
-      state.votes = [];
-      state.revealed = false;
-      state.mode = 'fibonacci';
-      state.storyTitle = '';
-      state.history = [];
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set('poker', '1');
-    url.searchParams.set('session', cleanCode);
-    window.history.replaceState({}, '', url);
-
-    closeChannel();
-    if (typeof window.BroadcastChannel !== 'undefined') {
-      channel = new window.BroadcastChannel(`scrum-tools-poker-${cleanCode}`);
-      channel.onmessage = (event) => {
-        if (event.data?.type === 'sync') {
-          applyRemoteSession(event.data.payload);
-        }
-      };
-    }
-
-    state.step = 'vote';
-    persistSession(true);
-    render();
+  async function joinSession() {
+    if(pending)return;
+    const cleanName=state.draftName.trim();
+    const cleanCode=sanitizeSessionCode(state.sessionCode);
+    if(!cleanName&&!account){state.loginError='Indiquez votre pseudo.';render();return;}
+    pending=true;
+    try {
+      const result=await toolRequest('/api/poker/join',{method:'POST',user:account,body:{code:cleanCode||null,name:cleanName,avatar:state.draftAvatar}});
+      stopSync();state.isDemo=false;state.sessionCode=result.room.code;sessionToken=result.token;revision=-1;
+      state.step='vote';state.loginError=null;
+      window.history.replaceState({},'', '/p/'+state.sessionCode);
+      applyRemoteSession(result.room);poll=setInterval(refresh,2000);
+    }catch(e){state.loginError=e.status===404?'Session inconnue ou expirée.':'Impossible de rejoindre le serveur. Vérifiez la connexion et le code.';render();}
+    finally{pending=false;}
   }
 
-  function leaveSession() {
+  async function leaveSession() {
+    if(!state.isDemo){await action('leave');stopSync();}
     clearBotTimers();
     stopTimerLoop();
     closeChannel();
@@ -484,6 +417,7 @@ export function mountPoker(rootElement) {
 
   function castVote(val) {
     if (state.revealed || !state.currentUser) return;
+    if(!state.isDemo){const old=state.votes.find(v=>v.userId===state.currentUser.id);void action('vote',old?.value===val?null:val);return;}
     audio.play('click', state.soundEnabled);
     const others = state.votes.filter((v) => v.userId !== state.currentUser.id);
     const existing = state.votes.find((v) => v.userId === state.currentUser.id);
@@ -496,6 +430,7 @@ export function mountPoker(rootElement) {
   }
 
   function resetRound() {
+    if(!state.isDemo){void action('reset');return;}
     clearBotTimers();
     stopTimerLoop();
     state.votes = [];
@@ -509,6 +444,7 @@ export function mountPoker(rootElement) {
   }
 
   function toggleReveal() {
+    if(!state.isDemo){void action('reveal');return;}
     if (!state.revealed) {
       audio.play('reveal', state.soundEnabled);
       clearBotTimers();
@@ -519,6 +455,7 @@ export function mountPoker(rootElement) {
   }
 
   function changeMode(nextMode) {
+    if(!state.isDemo){void action('mode',nextMode);return;}
     if (state.mode === nextMode) return;
     state.mode = nextMode;
     clearBotTimers();
@@ -541,11 +478,8 @@ export function mountPoker(rootElement) {
   }
 
   async function shareSession() {
-    const shareUrl = new URL(window.location.href);
-    shareUrl.searchParams.set('poker', '1');
-    if (!state.isDemo && state.sessionCode) {
-      shareUrl.searchParams.set('session', state.sessionCode);
-    }
+    const shareUrl = new URL(state.isDemo?'/?poker=1':'/p/'+state.sessionCode,window.location.origin);
+
     const text = shareUrl.toString();
     if (navigator.share) {
       try {
@@ -558,13 +492,14 @@ export function mountPoker(rootElement) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Ignore clipboard restriction in headless mode
+      showToast('Copie impossible. Copiez le lien dans la barre d’adresse.');return;
     }
     showToast(t().header.copied);
   }
 
   function archiveEstimate(results) {
     if (!results) return;
+    if(!state.isDemo){const input=window.prompt('Estimation validée par l’équipe',String(results.rawRecommended));if(input===null)return;void action('archive',state.mode==='fibonacci'?Number(input):input.toUpperCase());return;}
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes()
@@ -621,7 +556,7 @@ export function mountPoker(rootElement) {
         : `SESSION ${state.sessionCode}`;
       meta.append(strong);
       if (!state.isDemo) {
-        meta.append(` · ${tr.header.syncLocal}`);
+        meta.append(host?' · Serveur / Animateur':' · Serveur / Participant');
       }
       left.append(meta);
     } else {
@@ -645,12 +580,14 @@ export function mountPoker(rootElement) {
       fibBtn.type = 'button';
       fibBtn.textContent = tr.header.modeFib;
       fibBtn.setAttribute('aria-pressed', String(state.mode === 'fibonacci'));
+      fibBtn.disabled=!state.isDemo&&!host;
       fibBtn.addEventListener('click', () => changeMode('fibonacci'));
 
       const tsBtn = document.createElement('button');
       tsBtn.type = 'button';
       tsBtn.textContent = tr.header.modeTshirt;
       tsBtn.setAttribute('aria-pressed', String(state.mode === 'tshirt'));
+      tsBtn.disabled=!state.isDemo&&!host;
       tsBtn.addEventListener('click', () => changeMode('tshirt'));
 
       seg.append(fibBtn, tsBtn);
@@ -660,6 +597,7 @@ export function mountPoker(rootElement) {
       resetBtn.type = 'button';
       resetBtn.className = 'pk-btn';
       resetBtn.textContent = tr.header.reset;
+      resetBtn.disabled=!state.isDemo&&!host;
       resetBtn.addEventListener('click', resetRound);
       actions.append(resetBtn);
 
@@ -668,6 +606,7 @@ export function mountPoker(rootElement) {
       revealBtn.className = state.revealed ? 'pk-btn' : 'pk-btn pk-btn-primary';
       revealBtn.textContent = state.revealed ? tr.header.hide : tr.header.reveal;
       revealBtn.disabled = !state.revealed && state.votes.length === 0;
+      revealBtn.disabled=!state.isDemo&&(!host||state.revealed);
       revealBtn.addEventListener('click', toggleReveal);
       actions.append(revealBtn);
 
@@ -908,7 +847,9 @@ export function mountPoker(rootElement) {
     }
     avatarField.append(avatarLabel, avatarGrid);
 
-    form.append(codeField, nameField, emailField, avatarField);
+    form.append(codeField, nameField, avatarField);
+    const accountLink=document.createElement('a');accountLink.className='pk-btn';accountLink.href='/?app=1';accountLink.textContent=account?'Compte connecté':'Se connecter avec mon compte';form.append(accountLink);
+    codeInput.required=false;codeInput.placeholder='Vide = nouvelle session';
 
     if (state.loginError) {
       const err = document.createElement('p');
@@ -923,7 +864,7 @@ export function mountPoker(rootElement) {
     joinBtn.className = 'pk-btn pk-btn-primary';
     joinBtn.style.height = '44px';
     joinBtn.style.fontSize = '14px';
-    joinBtn.textContent = tr.login.btnJoin;
+    joinBtn.textContent = 'Créer / rejoindre la session';
 
     const orDiv = document.createElement('div');
     orDiv.className = 'poker-or';
@@ -976,9 +917,9 @@ export function mountPoker(rootElement) {
     storyInput.className = 'poker-input';
     storyInput.placeholder = tr.board.storyPlaceholder;
     storyInput.value = state.storyTitle;
-    storyInput.addEventListener('input', () => {
-      state.storyTitle = storyInput.value;
-      persistSession(true);
+    storyInput.readOnly=!state.isDemo&&!host;
+    storyInput.addEventListener('change', () => {
+      if(state.isDemo)state.storyTitle=storyInput.value;else void action('story',storyInput.value);
     });
     storyBox.append(storyTop, storyInput);
 
@@ -1068,6 +1009,7 @@ export function mountPoker(rootElement) {
       archiveBtn.type = 'button';
       archiveBtn.className = 'pk-btn pk-btn-primary';
       archiveBtn.textContent = tr.board.archiveBtn;
+      archiveBtn.disabled=!state.isDemo&&!host;
       archiveBtn.addEventListener('click', () => archiveEstimate(results));
       resHead.append(resTitle, archiveBtn);
 

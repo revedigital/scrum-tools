@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload } from 'firebase/auth';
+import { formatAuthError } from './auth-errors.js';
 import './style.css';
 
 const root = document.querySelector('#app');
@@ -32,7 +33,8 @@ function button(text, fn, cls = '') { return el('button', { type:'button', class
 async function run(fn) {
   if (busy) return;
   busy = true;
-  try { await fn(); } catch { status('Cette opération a échoué. Vérifiez vos informations ou réessayez.'); }
+  status('');
+  try { await fn(); } catch (error) { status(formatAuthError(error, location.hostname)); }
   finally { busy = false; }
 }
 async function handoff(user) {
@@ -81,7 +83,9 @@ function render(user) {
   }
   section.append(el('h1',{},mode==='register'?'Créer votre compte':mode==='reset'?'Réinitialiser le mot de passe':'Connectez-vous à Scrum Tools'));
   if (mode==='login') {
-    const providers = [['Google',new GoogleAuthProvider()],['Apple',new OAuthProvider('apple.com')],['Facebook',new FacebookAuthProvider()]];
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    const providers = [['Google',googleProvider],['Apple',new OAuthProvider('apple.com')],['Facebook',new FacebookAuthProvider()]];
     for (const [name,provider] of providers) section.append(button('Continuer avec '+name,()=>run(()=>signInWithPopup(auth,provider)),'secondary'));
   }
   const form=el('form',{});

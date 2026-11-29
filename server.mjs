@@ -8,16 +8,22 @@ import { opaque, validOpaque, digest, matchesChallenge, trustedUrl, callbackUrl 
 
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID || 'scrum-tools-515607';
 const portal = trustedUrl(process.env.PORTAL_ORIGIN);
-const databaseId = process.env.SSO_DATABASE_ID;
-if (!portal || portal.pathname !== '/' || !databaseId) throw Error('PORTAL_ORIGIN and SSO_DATABASE_ID are required');
-const admin = initializeApp({ credential: applicationDefault(), projectId });
-const auth = getAuth(admin);
-const codes = getFirestore(admin, databaseId).collection('sso_codes');
+const databaseId = (process.env.SSO_DATABASE_ID || '').trim();
+const ssoConfigured = Boolean(portal && portal.pathname === '/' && databaseId);
+let auth = null;
+let codes = null;
+if (ssoConfigured) {
+  const admin = initializeApp({ credential: applicationDefault(), projectId });
+  auth = getAuth(admin);
+  codes = getFirestore(admin, databaseId).collection('sso_codes');
+} else {
+  console.warn('SSO disabled: set PORTAL_ORIGIN and SSO_DATABASE_ID to enable /api/sso/* endpoints.');
+}
 const tools = [
   { id:'duke', name:'Duke Scrum 3D', description:'Éliminez les bugs et anéantissez la dette technique.', target:trustedUrl(process.env.DUKE_URL) },
   { id:'gta', name:'GTA Scrum Rétro', description:'Explorez Vice Plaza et relevez vos défis Agile.', target:trustedUrl(process.env.GTA_URL) },
 ];
-if(tools.some(t=>t.target?.origin===portal.origin) || (tools.every(t=>t.target) && tools[0].target.origin===tools[1].target.origin)) throw Error('Use distinct trusted origins for portal and tools');
+if ((portal && tools.some(t=>t.target?.origin===portal.origin)) || (tools.every(t=>t.target) && tools[0].target.origin===tools[1].target.origin)) throw Error('Use distinct trusted origins for portal and tools');
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({limit:'8kb'}));
@@ -35,13 +41,14 @@ const limits=new Map();
 setInterval(()=>{const now=Date.now();for(const [k,v] of limits)if(v.until<=now)limits.delete(k);},60000).unref();
 function cors(req,res,next){
   const origin=req.get('origin');
-  if(!tools.some(t=>t.target?.origin===origin))return res.sendStatus(403);
+  if(!origin||!tools.some(t=>t.target?.origin===origin))return res.sendStatus(403);
   res.set({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});
   if(req.method==='OPTIONS')return res.sendStatus(204);
   next();
 }
 app.get('/api/tools',(_req,res)=>res.json(tools.map(({id,name,description,target})=>({id,name,description,url:target?.toString()||null}))));
 app.post('/api/sso/authorize',limit,async(req,res)=>{
+  if(!ssoConfigured)return res.sendStatus(503);
   try{
     if(req.get('origin')!==portal.origin)return res.sendStatus(403);
     const header=req.get('authorization')||'';
@@ -58,6 +65,7 @@ app.post('/api/sso/authorize',limit,async(req,res)=>{
 });
 app.options('/api/sso/exchange',cors);
 app.post('/api/sso/exchange',cors,limit,async(req,res)=>{
+  if(!ssoConfigured)return res.sendStatus(503);
   try{
     const {tool,code,verifier,state}=req.body||{};
     const target=tools.find(t=>t.id===tool)?.target;

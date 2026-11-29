@@ -1,4 +1,5 @@
 import express from 'express';
+import { installToolsApi } from './tools-api.mjs';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -20,7 +21,7 @@ const tools = [
 if(tools.some(t=>t.target?.origin===portal.origin) || (tools.every(t=>t.target) && tools[0].target.origin===tools[1].target.origin)) throw Error('Use distinct trusted origins for portal and tools');
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({limit:'8kb'}));
+app.use(express.json({limit:'128kb'}));
 app.use((req,res,next)=>{res.set({'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');next();});
 function limit(req,res,next) {
   const now=Date.now(); const key=req.ip;
@@ -74,5 +75,7 @@ app.post('/api/sso/exchange',cors,limit,async(req,res)=>{
     res.json({customToken});
   }catch{res.sendStatus(401);}
 });
+installToolsApi(app,{db:getFirestore(admin,process.env.TOOLS_DATABASE_ID||databaseId),auth,origin:portal.origin,limit});
+app.get('/p/:code',(req,res)=>{if(!/^[A-F0-9]{12}$/.test(req.params.code))return res.sendStatus(404);res.sendFile(resolve(dirname(fileURLToPath(import.meta.url)),'dist/index.html'));});
 app.use(express.static(resolve(dirname(fileURLToPath(import.meta.url)),'dist')));
 app.listen(Number(process.env.PORT||8080),'0.0.0.0');

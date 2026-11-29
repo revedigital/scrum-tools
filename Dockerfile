@@ -14,7 +14,8 @@ FROM node:22-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/package.json /app/server.mjs /app/sso.mjs ./
+COPY --from=build --chown=node:node /app/package.json /app/server.mjs /app/sso.mjs /app/tools-api.mjs ./
+COPY --from=build --chown=node:node /app/src/poker-logic.js ./src/poker-logic.js
 COPY --from=build --chown=node:node /app/dist ./dist
 USER node
 EXPOSE 8080

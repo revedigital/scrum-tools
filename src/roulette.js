@@ -137,23 +137,23 @@ function createAudioEngine() {
   };
 }
 
-export function mountRoulette(rootElement, initialMode = 'daily') {
+export async function mountRoulette(rootElement, initialMode = 'daily') {
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('roulette');
   const startMode =
     urlMode === 'retro' || initialMode === 'retro' ? 'retro' : 'daily';
 
   // Migrate only the history entries whose original ceremony is known.
-  let account = null, accountReady = false, saveQueue = Promise.resolve();
+  let account = await currentAccount(), accountReady = false, saveQueue = Promise.resolve();
   const modeKey=(key,mode)=>key+':'+mode+':'+(account?account.uid:'guest');
   function readMode(key,mode,fallback){return readStorage(modeKey(key,mode),fallback);}
   function writeMode(key,value){writeStorage(modeKey(key,state.mode),value);if(account&&accountReady)queueSave();}
   const legacyHistory=readStorage(STORAGE.history,[]);
   for(const mode of ['daily','retro']){
-    const k=modeKey(STORAGE.history,mode);
+    const k=STORAGE.history+':'+mode+':guest';
     if(readStorage(k,null)===null)writeStorage(k,Array.isArray(legacyHistory)?legacyHistory.filter(h=>h.mode===mode).slice(0,15):[]);
   }
-  const savedRaw = readMode(STORAGE.raw,startMode,readStorage(STORAGE.raw,DEFAULT_PARTICIPANTS_TEXT));
+  const savedRaw = readMode(STORAGE.raw,startMode,account?DEFAULT_PARTICIPANTS_TEXT:readStorage(STORAGE.raw,DEFAULT_PARTICIPANTS_TEXT));
   const state = {
     mode: startMode,
     lang: TRANSLATIONS[readStorage(STORAGE.lang, 'fr')]
@@ -252,7 +252,7 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
 
   const portalLink = document.createElement('a');
   portalLink.className = 'rl-icon-btn rl-hide-sm';
-  portalLink.href = '/?app=1';
+  portalLink.href = '/?app=1&return='+encodeURIComponent('/?roulette='+state.mode);
   portalLink.style.textDecoration = 'none';
 
   const copyRosterBtn=document.createElement('button');
@@ -801,7 +801,8 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     pointerPoly.setAttribute('fill', state.mode === 'retro' ? '#32d9f4' : '#ff853b');
 
     backLink.textContent = `← ${tr.backHome}`;
-    portalLink.textContent = tr.openPortal;
+    portalLink.textContent = account?'Mon compte':tr.openPortal;
+    portalLink.href=account?'/?app=1':'/?app=1&return='+encodeURIComponent('/?roulette='+state.mode);
 
     soundBtn.replaceChildren(
       svgIcon(state.muted ? ICONS.soundOff : ICONS.soundOn, 15),
@@ -1102,11 +1103,12 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
   }
   function localMode(mode){return {raw:readMode(STORAGE.raw,mode,account?DEFAULT_PARTICIPANTS_TEXT:readStorage(STORAGE.raw,DEFAULT_PARTICIPANTS_TEXT)),done:readMode(STORAGE.done,mode,[]),absent:readMode(STORAGE.absent,mode,[]),history:readMode(STORAGE.history,mode,[]),elimination:readMode(STORAGE.elimination,mode,true)};}
   async function loadAccountMode(mode){
-    accountReady=false;const user=account;
+    accountReady=false;const user=account;wrapper.inert=true;
     try{await saveQueue;const {data}=await toolRequest('/api/roulette/'+mode,{user});if(state.mode!==mode||account!==user)return;
       if(data){applyMode(data);for(const k of ['raw','done','absent','history','elimination'])writeStorage(modeKey(STORAGE[k],mode),data[k]);}
       accountReady=true;
-    }catch{showToast('Synchronisation indisponible. Mode local conservé.');}
+      if(!data){const guestRaw=readStorage(STORAGE.raw+':'+mode+':guest',readStorage(STORAGE.raw,null));if(guestRaw&&guestRaw!==state.rawText&&window.confirm('Importer votre liste locale dans votre compte ?')){state.rawText=guestRaw;state.participants=parseParticipants(guestRaw);textarea.value=guestRaw;writeMode(STORAGE.raw,guestRaw);renderUI();}}
+    }catch{showToast('Synchronisation indisponible. Mode local conservé.');}finally{wrapper.inert=false;}
   }
   async function switchMode(mode){
     if(state.mode===mode||state.isSpinning||!modalBackdrop.hidden)return;
@@ -1244,5 +1246,5 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
   });
 
   renderUI();
-  currentAccount().then(async user=>{if(!user)return;account=user;applyMode(localMode(state.mode));await loadAccountMode(state.mode);});
+  if(account)await loadAccountMode(state.mode);
 }

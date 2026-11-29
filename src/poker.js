@@ -388,6 +388,7 @@ export function mountPoker(rootElement) {
     if(pending)return;
     const cleanName=state.draftName.trim();
     const cleanCode=sanitizeSessionCode(state.sessionCode);
+    if(cleanCode&&!/^[A-F0-9]{12}$/.test(cleanCode)){state.loginError='Le code de session doit contenir 12 caractères hexadécimaux.';render();return;}
     if(!cleanName&&!account){state.loginError='Indiquez votre pseudo.';render();return;}
     pending=true;
     try {
@@ -407,6 +408,7 @@ export function mountPoker(rootElement) {
     closeChannel();
     state.step = 'login';
     state.isDemo = false;
+    state.sessionCode='';window.history.replaceState({},'','/?poker=1');
     state.votes = [];
     state.revealed = false;
     state.timerRunning = false;
@@ -605,7 +607,7 @@ export function mountPoker(rootElement) {
       revealBtn.type = 'button';
       revealBtn.className = state.revealed ? 'pk-btn' : 'pk-btn pk-btn-primary';
       revealBtn.textContent = state.revealed ? tr.header.hide : tr.header.reveal;
-      revealBtn.disabled = !state.revealed && state.votes.length === 0;
+      revealBtn.disabled = state.votes.length===0 || (!state.isDemo&&(!host||state.revealed));
       revealBtn.disabled=!state.isDemo&&(!host||state.revealed);
       revealBtn.addEventListener('click', toggleReveal);
       actions.append(revealBtn);
@@ -848,7 +850,7 @@ export function mountPoker(rootElement) {
     avatarField.append(avatarLabel, avatarGrid);
 
     form.append(codeField, nameField, avatarField);
-    const accountLink=document.createElement('a');accountLink.className='pk-btn';accountLink.href='/?app=1';accountLink.textContent=account?'Compte connecté':'Se connecter avec mon compte';form.append(accountLink);
+    const accountLink=document.createElement('a');accountLink.className='pk-btn';accountLink.href='/?app=1&return='+encodeURIComponent(state.sessionCode?'/p/'+state.sessionCode:'/?poker=1');accountLink.textContent=account?'Compte connecté':'Se connecter avec mon compte';if(account){accountLink.removeAttribute('href');accountLink.setAttribute('aria-disabled','true');}form.append(accountLink);
     codeInput.required=false;codeInput.placeholder='Vide = nouvelle session';
 
     if (state.loginError) {

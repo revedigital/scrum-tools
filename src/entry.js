@@ -31,7 +31,7 @@ if (appRequested) {
   rouletteRoot.append(loading);
   import('./roulette.js')
     .then(({ mountRoulette }) => {
-      mountRoulette(rouletteRoot, rouletteMode === 'retro' ? 'retro' : 'daily');
+      return mountRoulette(rouletteRoot, rouletteMode === 'retro' ? 'retro' : 'daily');
     })
     .catch(() => {
       loading.textContent = 'La roulette est momentanément indisponible. ';

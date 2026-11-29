@@ -299,7 +299,7 @@ export function mountPoker(rootElement) {
   function startSync(){poll=setInterval(refresh,2000);clock=setInterval(()=>updateClock(),250);}
   async function resume(){if(!urlSession)return;const secret=readResume(urlSession);if(!secret)return;pending=true;try{const room=await toolRequest('/api/poker/'+urlSession,{token:secret});sessionToken=secret;state.sessionCode=urlSession;state.step='vote';applyRemoteSession(room);startSync();}catch(e){if(e.status===401||e.status===404)writeResume(urlSession,null);}finally{pending=false;}}
   async function action(action,value){
-    if(pending||!sessionToken)return false;
+    if(pending||!sessionToken){showToast('Une opération est déjà en cours.');return false;}
     pending=true;
     try{const room=await toolRequest('/api/poker/'+state.sessionCode+'/action',{method:'POST',token:sessionToken,body:{action,value,round}});if(action!=='leave')applyRemoteSession(room);return true;}
     catch(e){showToast(e.status===403?'Action réservée à l’animateur.':'Modification non enregistrée. Réessayez.');return false;}
@@ -467,8 +467,8 @@ export function mountPoker(rootElement) {
   }
 
   function changeMode(nextMode) {
-    if(!state.isDemo){void action('mode',nextMode);return;}
     if (state.mode === nextMode) return;
+    if(!state.isDemo){void action('mode',nextMode);return;}
     state.mode = nextMode;
     clearBotTimers();
     state.votes = [];
@@ -859,7 +859,7 @@ export function mountPoker(rootElement) {
     avatarField.append(avatarLabel, avatarGrid);
 
     form.append(codeField, nameField, avatarField);
-    const accountLink=document.createElement('a');accountLink.className='pk-btn';accountLink.href='/?app=1&return='+encodeURIComponent(state.sessionCode?'/p/'+state.sessionCode:'/?poker=1');accountLink.textContent=account?'Compte connecté':'Se connecter avec mon compte';if(account){accountLink.removeAttribute('href');accountLink.setAttribute('aria-disabled','true');}form.append(accountLink);
+    const accountLink=document.createElement('a');accountLink.className='pk-btn';accountLink.href='/?app=1&return='+encodeURIComponent(/^[A-F0-9]{12}$/.test(state.sessionCode)?'/p/'+state.sessionCode:'/?poker=1');accountLink.textContent=account?'Compte connecté':'Se connecter avec mon compte';if(account){accountLink.removeAttribute('href');accountLink.setAttribute('aria-disabled','true');}form.append(accountLink);
     codeInput.required=false;codeInput.placeholder='Vide = nouvelle session';
 
     if (state.loginError) {

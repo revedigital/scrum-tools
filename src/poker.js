@@ -215,9 +215,13 @@ export function mountPoker(rootElement) {
   };
 
   const audio = createPokerAudio();
-  let sessionToken = null, poll = null, pending = false, revision = -1, round = 0, host = false, account = null;
+  let sessionToken = null, poll = null, pending = false, refreshing = false, revision = -1, round = 0, host = false, account = null;
+  let serverTimer=null, timerOffset=0, clock=null;
+  const resumeKey=code=>'scrum-tools:poker:resume:'+code;
+  function readResume(code){try{return sessionStorage.getItem(resumeKey(code));}catch{return null;}}
+  function writeResume(code,value){try{if(value)sessionStorage.setItem(resumeKey(code),value);else sessionStorage.removeItem(resumeKey(code));}catch{}}
   let channel = null;
-  currentAccount().then(u=>{account=u; if(u && state.step==='login' && !state.draftName){state.draftName=u.displayName||'';render();}});
+  currentAccount().then(u=>{account=u; if(u && state.step==='login'){if(!state.draftName)state.draftName=u.displayName||'';render();}});
   let timerInterval = null;
   let botTimeouts = [];
   let toastTimeout = null;
@@ -279,21 +283,26 @@ export function mountPoker(rootElement) {
     state.currentUser=room.currentUser; state.participants=room.participants;
     state.votes=room.votes; state.revealed=room.revealed; state.mode=room.mode;
     state.storyTitle=room.storyTitle; state.history=room.history;
+    serverTimer=room.timer;timerOffset=room.serverNow-Date.now();updateClock(false);
     if(!wasRevealed&&state.revealed)audio.play('reveal',state.soundEnabled);
     render();
   }
   async function refresh(){
-    if(pending||state.step!=='vote'||state.isDemo||!sessionToken)return;
+    if(pending||refreshing||state.step!=='vote'||state.isDemo||!sessionToken)return;
+    refreshing=true;const observedToken=sessionToken;
     try{const room=await toolRequest('/api/poker/'+state.sessionCode,{token:sessionToken});
-      if(!pending&&state.step==='vote'&&!state.isDemo&&room.revision>revision && document.activeElement?.id!=='poker-story-title') applyRemoteSession(room);
-    }catch(e){if(e.status===401||e.status===404){stopSync();state.step='login';state.loginError='Session expirée. Rejoignez à nouveau.';render();}else showToast('Connexion serveur interrompue. Nouvelle tentative automatique.');}
+      if(observedToken===sessionToken&&!pending&&state.step==='vote'&&!state.isDemo&&room.revision>revision && document.activeElement?.id!=='poker-story-title') applyRemoteSession(room);
+    }catch(e){if(observedToken===sessionToken){if(e.status===401||e.status===404){writeResume(state.sessionCode,null);stopSync();state.step='login';state.loginError='Session expirée. Rejoignez à nouveau.';render();}else showToast('Connexion serveur interrompue. Nouvelle tentative automatique.');}}finally{refreshing=false;}
   }
-  function stopSync(){if(poll)clearInterval(poll);poll=null;sessionToken=null;}
+  function stopSync(){if(poll)clearInterval(poll);if(clock)clearInterval(clock);poll=null;clock=null;sessionToken=null;serverTimer=null;}
+  function updateClock(paint=true){if(!serverTimer)return;const timer=serverTimer;const remaining=timer.endsAt?Math.max(0,Math.ceil((timer.endsAt-Date.now()-timerOffset)/1000)):timer.remaining;const changed=state.timerRunning!==!!(timer.endsAt&&remaining>0)||state.timerEnded!==(remaining===0);state.timerDuration=timer.duration;state.timeLeft=remaining;state.timerRunning=!!(timer.endsAt&&remaining>0);state.timerEnded=remaining===0;if(paint){if(changed)render();else{const el=bodyHost.querySelector('[data-testid="poker-timer-display"]');if(el)el.textContent=remaining===0?t().sidebar.timesUp:remaining+'s';}}}
+  function startSync(){poll=setInterval(refresh,2000);clock=setInterval(()=>updateClock(),250);}
+  async function resume(){if(!urlSession)return;const secret=readResume(urlSession);if(!secret)return;pending=true;try{const room=await toolRequest('/api/poker/'+urlSession,{token:secret});sessionToken=secret;state.sessionCode=urlSession;state.step='vote';applyRemoteSession(room);startSync();}catch(e){if(e.status===401||e.status===404)writeResume(urlSession,null);}finally{pending=false;}}
   async function action(action,value){
-    if(pending||!sessionToken)return;
+    if(pending||!sessionToken)return false;
     pending=true;
-    try{const room=await toolRequest('/api/poker/'+state.sessionCode+'/action',{method:'POST',token:sessionToken,body:{action,value,round}});if(action!=='leave')applyRemoteSession(room);}
-    catch(e){showToast(e.status===403?'Action réservée à l’animateur.':'Modification non enregistrée. Réessayez.');}
+    try{const room=await toolRequest('/api/poker/'+state.sessionCode+'/action',{method:'POST',token:sessionToken,body:{action,value,round}});if(action!=='leave')applyRemoteSession(room);return true;}
+    catch(e){showToast(e.status===403?'Action réservée à l’animateur.':'Modification non enregistrée. Réessayez.');return false;}
     finally{pending=false;}
   }
   function persistSession(){ /* Demo only; remote changes use explicit actions. */ }
@@ -350,6 +359,7 @@ export function mountPoker(rootElement) {
   }
 
   function joinDemo() {
+    if(pending)return;
     stopSync();
     const cleanName = state.draftName.trim() || 'Camille';
     writeStore(STORAGE.profile, {
@@ -396,13 +406,13 @@ export function mountPoker(rootElement) {
       stopSync();state.isDemo=false;state.sessionCode=result.room.code;sessionToken=result.token;revision=-1;
       state.step='vote';state.loginError=null;
       window.history.replaceState({},'', '/p/'+state.sessionCode);
-      applyRemoteSession(result.room);poll=setInterval(refresh,2000);
+      writeResume(state.sessionCode,sessionToken);applyRemoteSession(result.room);startSync();
     }catch(e){state.loginError=e.status===404?'Session inconnue ou expirée.':'Impossible de rejoindre le serveur. Vérifiez la connexion et le code.';render();}
     finally{pending=false;}
   }
 
   async function leaveSession() {
-    if(!state.isDemo){await action('leave');stopSync();}
+    if(!state.isDemo){if(!await action('leave'))return;writeResume(state.sessionCode,null);stopSync();}
     clearBotTimers();
     stopTimerLoop();
     closeChannel();
@@ -606,9 +616,8 @@ export function mountPoker(rootElement) {
       const revealBtn = document.createElement('button');
       revealBtn.type = 'button';
       revealBtn.className = state.revealed ? 'pk-btn' : 'pk-btn pk-btn-primary';
-      revealBtn.textContent = state.revealed ? tr.header.hide : tr.header.reveal;
+      revealBtn.textContent = state.revealed && state.isDemo ? tr.header.hide : tr.header.reveal;
       revealBtn.disabled = state.votes.length===0 || (!state.isDemo&&(!host||state.revealed));
-      revealBtn.disabled=!state.isDemo&&(!host||state.revealed);
       revealBtn.addEventListener('click', toggleReveal);
       actions.append(revealBtn);
 
@@ -1109,7 +1118,9 @@ export function mountPoker(rootElement) {
       pBtn.className =
         state.timerDuration === sec ? 'pk-btn pk-btn-primary' : 'pk-btn';
       pBtn.textContent = sec >= 60 ? `${sec / 60} min` : `${sec}s`;
+      pBtn.disabled=!state.isDemo&&!host;
       pBtn.addEventListener('click', () => {
+        if(!state.isDemo){void action('timer',sec);return;}
         stopTimerLoop();
         state.timerDuration = sec;
         state.timeLeft = sec;
@@ -1137,7 +1148,9 @@ export function mountPoker(rootElement) {
     toggleTimerBtn.textContent = state.timerRunning
       ? tr.sidebar.pause
       : tr.sidebar.start;
+    toggleTimerBtn.disabled=!state.isDemo&&!host;
     toggleTimerBtn.addEventListener('click', () => {
+      if(!state.isDemo){void action('timer','toggle');return;}
       if (state.timerRunning) {
         stopTimerLoop();
         state.timerRunning = false;
@@ -1152,7 +1165,9 @@ export function mountPoker(rootElement) {
     resetTimerBtn.type = 'button';
     resetTimerBtn.className = 'pk-btn';
     resetTimerBtn.textContent = tr.sidebar.reset;
+    resetTimerBtn.disabled=!state.isDemo&&!host;
     resetTimerBtn.addEventListener('click', () => {
+      if(!state.isDemo){void action('timer','reset');return;}
       stopTimerLoop();
       state.timerRunning = false;
       state.timeLeft = state.timerDuration;
@@ -1293,4 +1308,5 @@ export function mountPoker(rootElement) {
   }
 
   render();
+  void resume();
 }

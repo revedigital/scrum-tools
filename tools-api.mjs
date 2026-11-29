@@ -13,7 +13,7 @@ export function publicRoom(room, member) {
     currentUser:{id:member.id,name:member.name,avatar:member.avatar},
     participants:room.members.map(({id,name,avatar})=>({id,name,avatar})),
     votes:room.votes.map(v=>({userId:v.userId,value:room.revealed||v.userId===member.id?v.value:null})),
-    revealed:room.revealed, mode:room.mode, storyTitle:room.storyTitle, history:room.history };
+    revealed:room.revealed, mode:room.mode, storyTitle:room.storyTitle, history:room.history, timer:room.timer||{duration:30,remaining:30,endsAt:null}, serverNow:Date.now() };
 }
 export function applyPokerAction(room, member, body) {
   const host=room.hostId===member.id;
@@ -29,12 +29,19 @@ export function applyPokerAction(room, member, body) {
       if(body.value!==null) room.votes.push({userId:member.id,value:body.value});
       break;
     }
-    case 'reveal': room.revealed=true; break;
-    case 'reset': room.round++; room.votes=[]; room.revealed=false; break;
+    case 'reveal': if(!room.votes.length)fail(409,'Aucun vote');room.revealed=true; break;
+    case 'reset': room.round++; room.votes=[]; room.revealed=false;room.timer={duration:room.timer?.duration||30,remaining:room.timer?.duration||30,endsAt:null}; break;
     case 'mode':
       if(!['tshirt','fibonacci'].includes(body.value)) fail(400,'Mode invalide');
-      room.mode=body.value; room.round++; room.votes=[]; room.revealed=false; break;
+      room.mode=body.value; room.round++; room.votes=[]; room.revealed=false;room.timer={duration:room.timer?.duration||30,remaining:room.timer?.duration||30,endsAt:null}; break;
     case 'story': room.storyTitle=clean(body.value,240); break;
+    case 'timer': {
+      const now=Date.now(), t=room.timer||{duration:30,remaining:30,endsAt:null};
+      if([30,60,120].includes(body.value)){room.timer={duration:body.value,remaining:body.value,endsAt:null};break;}
+      if(body.value==='reset'){room.timer={duration:t.duration,remaining:t.duration,endsAt:null};break;}
+      if(body.value==='toggle'){if(t.endsAt&&t.endsAt>now)room.timer={duration:t.duration,remaining:Math.ceil((t.endsAt-now)/1000),endsAt:null};else{const remaining=t.endsAt||!t.remaining?t.duration:t.remaining;room.timer={duration:t.duration,remaining,endsAt:now+remaining*1000};}break;}
+      fail(400,'Chronomètre invalide');
+    }
     case 'archive': {
       if(!room.revealed||!room.votes.length) fail(409,'Révélez les votes');
       if(room.history.some(h=>h.round===room.round)) fail(409,'Tour déjà enregistré');
@@ -73,7 +80,7 @@ export function installToolsApi(app,{db,auth,origin,limit}) {
     if(requested&&!validCode(requested))fail(400,'Code invalide');
     const secret=token();const member={id:randomBytes(12).toString('hex'),name,avatar,uid:u?.uid||null,tokenHash:hash(secret)};
     if(!requested){
-      const id=code();const room={code:id,hostId:member.id,members:[member],votes:[],round:1,revision:1,revealed:false,mode:'fibonacci',storyTitle:'',history:[],expiresAt:expiry()};
+      const id=code();const room={code:id,hostId:member.id,members:[member],votes:[],round:1,revision:1,revealed:false,mode:'fibonacci',storyTitle:'',history:[],timer:{duration:30,remaining:30,endsAt:null},expiresAt:expiry()};
       await rooms.doc(id).create(room);return res.json({token:secret,room:publicRoom(room,member)});
     }
     const result=await db.runTransaction(async tx=>{

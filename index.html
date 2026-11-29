@@ -46,9 +46,9 @@
         <p class="eyebrow"><span>01</span> / VOTRE ARSENAL AGILE</p>
         <div class="section-head"><h2>Les bons outils.<br>Au bon moment.</h2><p>Chaque outil répond à un besoin concret de votre équipe, de la facilitation du Daily à l'amélioration continue.</p></div>
         <div class="tool-grid">
-          <article class="feature"><div class="feature-top"><span class="tool-number">01 / DAILY</span><span class="availability">Prévu</span></div><div class="mini wheel" aria-hidden="true"><div class="wheel-face"><span>?</span></div><i></i></div><h3>Roulette du Daily</h3><p>Faites tourner la roue pour désigner la personne qui facilite le Daily. Une manière ludique de répartir la parole et de partager la responsabilité.</p><span class="feature-note">Tirage au sort · Rotation de l'équipe</span></article>
-          <article class="feature"><div class="feature-top"><span class="tool-number">02 / RÉTRO</span><span class="availability">Prévu</span></div><div class="mini wheel retro-wheel" aria-hidden="true"><div class="wheel-face"><span>↻</span></div><i></i></div><h3>Roulette de la rétro</h3><p>Choisissez au hasard la personne qui présente ou anime la prochaine rétrospective. Renouvelez les perspectives et impliquez toute l'équipe.</p><span class="feature-note">Facilitation · Participation collective</span></article>
-          <article class="feature"><div class="feature-top"><span class="tool-number">03 / ESTIMATION</span><span class="availability">Prévu</span></div><div class="mini poker" aria-hidden="true"><b>XS</b><b>5</b><b>XL</b></div><h3>Planning Poker</h3><p>Estimez vos stories ensemble en points de Fibonacci ou en tailles de T-shirt. Votez individuellement, révélez les estimations et échangez sur les écarts.</p><span class="feature-note">Fibonacci · XS / S / M / L / XL</span></article>
+          <article class="feature"><div class="feature-top"><span class="tool-number">01 / DAILY</span><span class="availability existing">Disponible</span></div><div class="mini wheel" aria-hidden="true"><div class="wheel-face"><span>?</span></div><i></i></div><h3>Roulette du Daily</h3><p>Faites tourner la roue pour désigner la personne qui facilite le Daily. Une manière ludique de répartir la parole et de partager la responsabilité.</p><a class="btn btn-small outline" href="/?roulette=daily">Ouvrir la roulette <span aria-hidden="true">↗</span></a><span class="feature-note">Tirage au sort · Rotation de l'équipe</span></article>
+          <article class="feature"><div class="feature-top"><span class="tool-number">02 / RÉTRO</span><span class="availability existing">Disponible</span></div><div class="mini wheel retro-wheel" aria-hidden="true"><div class="wheel-face"><span>↻</span></div><i></i></div><h3>Roulette de la rétro</h3><p>Choisissez au hasard la personne qui présente ou anime la prochaine rétrospective. Renouvelez les perspectives et impliquez toute l'équipe.</p><a class="btn btn-small outline" href="/?roulette=retro">Ouvrir la roulette <span aria-hidden="true">↗</span></a><span class="feature-note">Facilitation · Participation collective</span></article>
+          <article class="feature"><div class="feature-top"><span class="tool-number">03 / ESTIMATION</span><span class="availability existing">Disponible</span></div><div class="mini poker" aria-hidden="true"><b>XS</b><b>5</b><b>XL</b></div><h3>Planning Poker</h3><p>Estimez vos stories ensemble en points de Fibonacci ou en tailles de T-shirt. Votez individuellement, révélez les estimations et échangez sur les écarts.</p><a class="btn btn-small outline" href="/?poker=1">Ouvrir le Planning Poker <span aria-hidden="true">↗</span></a><span class="feature-note">Fibonacci · XS / S / M / L / XL</span></article>
         </div>
       </section>
       <section id="retros" class="retro-section">
@@ -91,6 +91,8 @@
     <footer><div class="shell footer-inner"><a class="brand" href="/">SCRUM<span>TOOLS</span><i></i></a><p>Des outils pour les équipes qui progressent ensemble.</p><a href="#contenu">Retour en haut ↑</a></div></footer>
   </div>
   <main id="app" hidden aria-live="polite"></main>
+  <div id="roulette" hidden></div>
+  <div id="poker" hidden></div>
   <script type="module" src="/src/entry.js"></script>
 </body>
 </html>

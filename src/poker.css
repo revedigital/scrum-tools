@@ -1,0 +1,791 @@
+.poker-app {
+  min-height: 100vh;
+  background: var(--bg, #090e16);
+  color: var(--text, #f2f5f8);
+  display: flex;
+  flex-direction: column;
+}
+
+.poker-app[data-contrast="high"] {
+  --bg: #000000;
+  --surface: #0b0f14;
+  --line: #5b728a;
+  --text: #ffffff;
+  --muted: #dbe6f2;
+  --cyan: #5ce6ff;
+  --orange: #ffa25c;
+}
+
+.poker-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #090e16ee;
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line, #25313e);
+}
+
+.poker-header-inner {
+  width: min(1220px, calc(100% - 48px));
+  margin: auto;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.poker-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.poker-session-meta {
+  font-size: 12px;
+  color: var(--muted, #a2b0c1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poker-session-meta strong {
+  color: var(--cyan, #32d9f4);
+}
+
+.poker-crumb {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted, #a2b0c1);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s;
+}
+
+.poker-crumb:hover {
+  color: var(--text, #f2f5f8);
+}
+
+.poker-meta-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted, #a2b0c1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.poker-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.pk-btn,
+.pk-select {
+  height: 36px;
+  border-radius: 4px;
+  border: 1px solid var(--line, #25313e);
+  background: var(--surface, #101923);
+  color: var(--text, #f2f5f8);
+  font: 650 12px/1 Inter, system-ui, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+
+.pk-btn:hover:not(:disabled) {
+  border-color: #465b70;
+  background: #172433;
+}
+
+.pk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pk-btn-primary {
+  background: var(--cyan, #32d9f4);
+  color: #07141b;
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.pk-btn-primary:hover:not(:disabled) {
+  background: #9df2ff;
+  border-color: transparent;
+}
+
+.pk-btn-orange {
+  background: var(--orange, #ff853b);
+  color: #190d05;
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.pk-btn-orange:hover:not(:disabled) {
+  background: #ffa46c;
+  border-color: transparent;
+}
+
+.pk-btn-danger {
+  color: #fca5a5;
+  border-color: #5b2e36;
+  background: #221319;
+}
+
+.pk-btn-danger:hover:not(:disabled) {
+  background: #331922;
+  border-color: #8c3d49;
+}
+
+.pk-segmented {
+  display: inline-flex;
+  background: var(--surface, #101923);
+  border: 1px solid var(--line, #25313e);
+  border-radius: 5px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.pk-segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--muted, #a2b0c1);
+  font: 700 12px/1 Inter, system-ui, sans-serif;
+  padding: 7px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pk-segmented button[aria-pressed="true"] {
+  background: var(--cyan, #32d9f4);
+  color: #07141b;
+}
+
+/* Login View */
+.poker-login-wrap {
+  width: min(1120px, calc(100% - 48px));
+  margin: auto;
+  padding: 48px 0 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+  gap: 48px;
+  align-items: center;
+}
+
+.poker-login-copy h1 {
+  margin: 14px 0 14px;
+  font-size: clamp(36px, 4.8vw, 60px);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.poker-login-copy p {
+  margin: 0;
+  color: var(--muted, #a2b0c1);
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 500px;
+}
+
+.poker-login-features {
+  margin: 28px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--line, #25313e);
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--muted, #a2b0c1);
+}
+
+.poker-login-features strong {
+  color: var(--text, #f2f5f8);
+}
+
+.poker-card-panel {
+  background: var(--surface, #101923);
+  border: 1px solid var(--line, #25313e);
+  border-radius: 8px;
+  padding: 26px;
+}
+
+.poker-card-panel h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.poker-card-sub {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--muted, #a2b0c1);
+  line-height: 1.5;
+}
+
+.poker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.poker-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted, #a2b0c1);
+  margin-bottom: 6px;
+}
+
+.poker-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  background: #090e16;
+  border: 1px solid var(--line, #25313e);
+  border-radius: 5px;
+  color: var(--text, #f2f5f8);
+  font: 500 14px/1.2 Inter, system-ui, sans-serif;
+}
+
+.poker-input.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.poker-input:focus {
+  outline: 2px solid var(--cyan, #32d9f4);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.poker-favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.poker-fav-chip {
+  border: 1px solid #354759;
+  background: #142130;
+  color: #e6f2fa;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font: 600 11.5px/1 ui-monospace, SFMono-Regular, monospace;
+  cursor: pointer;
+}
+
+.poker-fav-chip:hover {
+  border-color: var(--cyan, #32d9f4);
+}
+
+.poker-avatars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.poker-avatar-btn {
+  height: 46px;
+  border-radius: 5px;
+  border: 1px solid var(--line, #25313e);
+  background: #090e16;
+  color: var(--muted, #a2b0c1);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.poker-avatar-btn[aria-pressed="true"] {
+  border-color: var(--cyan, #32d9f4);
+  background: #133142;
+  color: var(--cyan, #32d9f4);
+}
+
+.poker-error {
+  margin: 0;
+  font-size: 12.5px;
+  color: #fda4af;
+  font-weight: 600;
+}
+
+.poker-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--muted, #a2b0c1);
+  margin: 4px 0;
+}
+
+.poker-or:before,
+.poker-or:after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line, #25313e);
+}
+
+/* Main Voting Workspace */
+.poker-shell {
+  width: min(1220px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+  flex: 1;
+}
+
+.poker-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(310px, 360px);
+  gap: 24px;
+  align-items: start;
+}
+
+.poker-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.poker-story-box {
+  background: var(--surface, #101923);
+  border: 1px solid var(--line, #25313e);
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+.poker-story-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.poker-story-top label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #a2b0c1);
+}
+
+.poker-deck-section {
+  background: var(--surface, #101923);
+  border: 1px solid var(--line, #25313e);
+  border-radius: 8px;
+  padding: 22px;
+}
+
+.poker-deck-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.poker-deck-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.poker-deck-status {
+  font-size: 12.5px;
+  color: var(--cyan, #32d9f4);
+  font-weight: 600;
+}
+
+.poker-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.poker-card-btn {
+  height: 112px;
+  border-radius: 7px;
+  border: 1px solid #304558;
+  background: linear-gradient(180deg, #132130 0%, #0d1722 100%);
+  color: var(--text, #f2f5f8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+
+.poker-card-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: var(--cyan, #32d9f4);
+  background: #172b3d;
+}
+
+.poker-card-btn[aria-pressed="true"] {
+  background: var(--cyan, #32d9f4);
+  color: #07141b;
+  border-color: var(--cyan, #32d9f4);
+  transform: translateY(-4px);
+  box-shadow: 0 10px 26px #32d9f42e;
+}
+
+.poker-card-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.poker-card-btn[aria-pressed="true"]:disabled {
+  opacity: 0.94;
+}
+
+.poker-card-val {
+  font-size: 30px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.poker-card-sublabel {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* Results panel */
+.poker-results-card {
+  background: var(--surface, #101923);
+  border: 1px solid #2b6f86;
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.poker-results-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line, #25313e);
+}
+
+.poker-metric-label {
+  font-size: 11.5px;
+  color: var(--muted, #a2b0c1);
+}
+
+.poker-metric-val {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.poker-metric-val.highlight {
+  color: var(--cyan, #32d9f4);
+}
+
+.poker-consensus-line {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.poker-consensus-line[data-level="unanimous"] {
+  color: #6ee7b7;
+}
+
+.poker-consensus-line[data-level="close"] {
+  color: var(--cyan, #32d9f4);
+}
+
+.poker-consensus-line[data-level="divergent"] {
+  color: var(--orange, #ff853b);
+}
+
+.poker-dist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.poker-dist-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 72px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.poker-dist-track {
+  height: 8px;
+  background: #090e16;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.poker-dist-fill {
+  height: 100%;
+  background: var(--cyan, #32d9f4);
+  border-radius: 4px;
+}
+
+/* Sidebar */
+.poker-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.poker-panel {
+  background: var(--surface, #101923);
+  border: 1px solid var(--line, #25313e);
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+.poker-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.poker-panel-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.poker-timer-display {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 38px;
+  font-weight: 800;
+  text-align: center;
+  padding: 10px 0 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan, #32d9f4);
+}
+
+.poker-timer-display.ended {
+  color: #fb7185;
+}
+
+.poker-timer-presets {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.poker-timer-presets button {
+  flex: 1;
+  height: 28px;
+  font-size: 11.5px;
+}
+
+.poker-timer-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.poker-participants-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.poker-participant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line, #25313e);
+}
+
+.poker-participant-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.poker-participant-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.poker-participant-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  background: #132738;
+  border: 1px solid #2b4559;
+  color: var(--cyan, #32d9f4);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.poker-participant-avatar.bot {
+  background: #2b1d12;
+  border-color: #6b4528;
+  color: var(--orange, #ff853b);
+}
+
+.poker-participant-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poker-participant-sub {
+  font-size: 11px;
+  color: var(--muted, #a2b0c1);
+}
+
+.poker-vote-slot {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px dashed #36495c;
+  display: grid;
+  place-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted, #a2b0c1);
+  font-variant-numeric: tabular-nums;
+}
+
+.poker-vote-slot.voted {
+  border-style: solid;
+  border-color: #2c6d56;
+  background: #102a22;
+  color: #6ee7b7;
+}
+
+.poker-vote-slot.revealed {
+  border-style: solid;
+  border-color: var(--cyan, #32d9f4);
+  background: #0d2534;
+  color: #ffffff;
+}
+
+.poker-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.poker-history-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line, #25313e);
+  font-size: 13px;
+}
+
+.poker-history-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.poker-history-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 800;
+  color: var(--cyan, #32d9f4);
+  white-space: nowrap;
+}
+
+.poker-history-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #a2b0c1);
+  line-height: 1.5;
+}
+
+.poker-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #112130;
+  border: 1px solid #30556e;
+  color: #e6f7fc;
+  padding: 10px 16px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 60;
+}
+
+.poker-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 960px) {
+  .poker-login-wrap,
+  .poker-workspace {
+    grid-template-columns: 1fr;
+  }
+  .poker-deck-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .poker-header-inner,
+  .poker-shell,
+  .poker-login-wrap {
+    width: calc(100% - 28px);
+  }
+  .poker-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .poker-card-btn {
+    height: 88px;
+  }
+  .pk-hide-sm {
+    display: none;
+  }
+}

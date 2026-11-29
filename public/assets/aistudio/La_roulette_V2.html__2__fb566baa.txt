@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- SEO Meta Tags -->
+    <title>Roulette Agile & Scrum - Daily Meeting & Rétrospective Aléatoire</title>
+    <meta name="description" content="Outil gratuit de tirage au sort pour équipes Agile. Sélectionnez aléatoirement qui anime le Daily Scrum ou la Rétrospective. Mobile friendly.">
+    <meta name="keywords" content="roulette agile, daily scrum, random picker, scrum master tools, tirage au sort equipe">
+    <meta name="author" content="Agile Tools">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'Noto Sans JP', 'Microsoft YaHei', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Poppins', 'Noto Sans JP', sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+            overscroll-behavior-y: none;
+        }
+
+        /* --- Animations de fond --- */
+        .bg-gradient-animate {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -2;
+            opacity: 0.15;
+            transition: opacity 0.5s;
+        }
+
+        html:not(.dark) .bg-gradient-animate {
+            opacity: 0.08;
+            background: linear-gradient(-45deg, #ff9a9e, #fad0c4, #fad0c4, #a18cd1);
+            background-size: 400% 400%;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- Wheel Responsive --- */
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 1/1; 
+            margin: 0 auto;
+            filter: drop-shadow(0 0 15px rgba(0,0,0,0.2));
+            transition: filter 0.3s;
+        }
+        
+        #wheelCanvas {
+            width: 100%;
+            height: 100%;
+        }
+        
+        html.dark .wheel-container {
+            filter: drop-shadow(0 0 15px rgba(0,0,0,0.5));
+        }
+
+        .pointer {
+            position: absolute;
+            top: -5%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 10%;
+            height: 12.5%;
+            background: #ffffff;
+            clip-path: polygon(100% 0, 50% 100%, 0 0);
+            z-index: 20;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+        
+        html:not(.dark) .pointer {
+            background: #334155;
+        }
+
+        /* --- Elements Flottants --- */
+        #fireworksCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; 
+            z-index: 60;
+        }
+
+        /* --- Toast Notification --- */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(15, 23, 42, 0.95);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+            white-space: nowrap;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        .toast i {
+            color: #3b82f6;
+        }
+
+        /* --- Modal --- */
+        .winner-modal {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0,0,0,0.1);
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            color: #1e293b;
+        }
+        
+        html.dark .winner-modal {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+        }
+
+        .winner-modal.active {
+            transform: scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* --- Sidebar & Panels --- */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0,0,0,0.05);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
+            transition: background 0.3s, border 0.3s;
+        }
+        
+        html.dark .glass-panel {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Overlay pour le menu mobile */
+        #sidebarOverlay {
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            opacity: 0;
+        }
+        #sidebarOverlay.active {
+            pointer-events: auto;
+            opacity: 1;
+        }
+
+        /* --- UI Controls --- */
+        .control-btn {
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0,0,0,0.1);
+            color: #334155;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        html.dark .control-btn {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .control-btn:active { transform: scale(0.95); }
+
+        select.lang-select {
+            appearance: none;
+            padding: 0 10px;
+            height: 40px;
+            border-radius: 20px;
+            border: 1px solid rgba(0,0,0,0.1);
+            background: rgba(255,255,255,0.8);
+            color: #334155;
+            font-size: 1.25rem; 
+            line-height: 1;
+            text-align: center;
+            font-family: "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Symbol", sans-serif;
+            cursor: pointer;
+        }
+        
+        html.dark select.lang-select {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+        }
+        
+        select.lang-select::-ms-expand { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white transition-colors duration-300">
+
+    <!-- Fond animé -->
+    <div class="bg-gradient-animate"></div>
+    
+    <!-- Canvas Feux d'artifice -->
+    <canvas id="fireworksCanvas"></canvas>
+
+    <!-- Overlay sombre pour le mobile quand le menu est ouvert -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-sm" onclick="closeMenu()"></div>
+
+    <!-- Toast Notification -->
+    <div id="toastNotification" class="toast">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMessage">Message</span>
+    </div>
+
+    <!-- Top Bar Mobile & Desktop Controls -->
+    <div class="fixed top-0 left-0 w-full p-4 flex justify-between items-start z-50 pointer-events-none">
+        
+        <button onclick="toggleMenu()" class="control-btn pointer-events-auto lg:hidden shadow-lg" aria-label="Menu">
+            <i class="fas fa-bars text-lg"></i>
+        </button>
+
+        <!-- Right Controls -->
+        <div class="flex gap-2 pointer-events-auto ml-auto">
+            
+            <!-- Langue -->
+            <select id="langSelect" onchange="changeLanguage(this.value)" class="lang-select focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-lg hidden md:block">
+                <option value="fr">🇫🇷</option>
+                <option value="en">🇬🇧</option>
+                <option value="es">🇪🇸</option>
+                <option value="de">🇩🇪</option>
+                <option value="jp">🇯🇵</option>
+                <option value="cn">🇨🇳</option>
+            </select>
+             <select onchange="changeLanguage(this.value)" class="lang-select focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-lg md:hidden">
+                <option value="fr">🇫🇷</option>
+                <option value="en">🇬🇧</option>
+                <option value="es">🇪🇸</option>
+                <option value="de">🇩🇪</option>
+                <option value="jp">🇯🇵</option>
+                <option value="cn">🇨🇳</option>
+            </select>
+
+            <!-- Partage -->
+            <button onclick="shareApp()" class="control-btn shadow-lg" title="Partager">
+                <i class="fas fa-share-alt"></i>
+            </button>
+
+            <!-- Favoris -->
+            <button onclick="addToFavorites()" class="control-btn shadow-lg" title="Ajouter aux favoris">
+                <i class="fas fa-star text-yellow-500"></i>
+            </button>
+
+            <!-- Thème -->
+            <button onclick="toggleTheme()" class="control-btn shadow-lg" title="Thème">
+                <i id="themeIcon" class="fas fa-moon"></i>
+            </button>
+
+            <!-- Son -->
+            <button onclick="toggleSound()" class="control-btn shadow-lg" title="Son">
+                <i id="soundIcon" class="fas fa-volume-up"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Header Content -->
+    <header class="w-full max-w-5xl flex flex-col items-center mb-4 mt-16 lg:mt-12 gap-4 z-10 transition-all">
+        <div class="text-center">
+            <h1 class="text-xl md:text-3xl font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                Roulette Agile <span class="text-blue-600 dark:text-blue-400">&</span> Scrum
+            </h1>
+        </div>
+
+        <!-- Mode Switcher & Titre Dynamique -->
+        <div class="w-full flex flex-col items-center gap-4 text-center">
+            <div>
+                <h2 id="mainTitle" class="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-500 tracking-tight drop-shadow-sm transition-all pb-1">
+                    Daily Meeting
+                </h2>
+                <p id="subTitle" class="text-slate-500 dark:text-slate-400 text-sm mt-1 font-medium">Qui va prendre la parole ?</p>
+            </div>
+
+            <div class="flex bg-white dark:bg-slate-800 p-1 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 transition-colors scale-90 md:scale-100">
+                <button onclick="setMode('daily')" id="btnDaily" class="px-5 py-2 rounded-lg text-sm font-semibold transition-all bg-blue-600 text-white shadow-md">
+                    <i class="fas fa-coffee mr-2"></i><span data-key="btnDaily">Daily</span>
+                </button>
+                <button onclick="setMode('retro')" id="btnRetro" class="px-5 py-2 rounded-lg text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                    <i class="fas fa-sync-alt mr-2"></i><span data-key="btnRetro">Rétro</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-3 gap-8 z-10 px-0 md:px-4">
+        
+        <!-- SIDEBAR / CONFIGURATION PANEL -->
+        <aside id="configSidebar" class="fixed inset-y-0 left-0 z-50 w-80 transform -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:w-auto lg:z-auto lg:block h-full">
+            <div class="glass-panel p-6 flex flex-col h-full lg:h-auto lg:min-h-[500px] lg:rounded-2xl shadow-2xl border-r lg:border border-slate-200 dark:border-slate-700">
+                
+                <div class="flex justify-between items-center lg:hidden mb-6">
+                    <h2 class="text-xl font-bold text-slate-700 dark:text-white">Menu</h2>
+                    <button onclick="closeMenu()" class="text-slate-500 hover:text-red-500">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+
+                <h2 class="text-xl font-bold mb-4 flex items-center text-blue-600 dark:text-blue-300">
+                    <i class="fas fa-users mr-2"></i> <span data-key="participantsTitle">Participants</span>
+                </h2>
+                
+                <label id="inputLabel" class="text-xs text-slate-500 dark:text-slate-400 mb-2 block font-medium">Collez la liste :</label>
+                <!-- TAILLE AJUSTÉE : lg:h-[320px] (juste milieu) + resize-y (ajustable manuellement) -->
+                <textarea id="emailInput" class="w-full flex-1 lg:flex-none lg:h-[320px] bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all resize-y mb-4 font-mono shadow-inner" placeholder="...">
+(ABDERRAHMANE MEDADJELIA <abderrahmane-externe.medadjelia@dalkia.fr>, Benjamin QUEHEN <benjamin.quehen@dalkia.fr>, CLEMENT PREVOST <clement.prevost@dalkia.fr>, ERIC DAMPIERRE <eric.dampierre@dalkia.fr>, FATIMA ZAHRA AIT OURKASSE <fatima.ait-ourkasse@dalkia.fr>)
+                </textarea>
+
+                <div class="flex gap-2">
+                    <button onclick="updateParticipants(); closeMenuIfMobile()" class="flex-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white py-3 rounded-lg text-sm font-medium transition-colors border border-slate-300 dark:border-slate-600">
+                        <i class="fas fa-sync mr-1"></i> <span data-key="updateBtn">Mettre à jour</span>
+                    </button>
+                    <button onclick="clearList()" class="px-4 bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 rounded-lg transition-colors">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                <p id="countDisplay" class="text-center text-xs text-slate-500 mt-3 mb-2">5 participants prêts</p>
+                
+                <div class="mt-auto lg:hidden text-center text-xs text-slate-400 pb-4">
+                    <p>Swipez vers la gauche pour fermer</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- WHEEL AREA (Center) -->
+        <div class="lg:col-span-2 flex flex-col items-center justify-start relative py-4 lg:py-8 min-h-[50vh]">
+            
+            <div class="wheel-container mb-8">
+                <div class="pointer"></div>
+                <canvas id="wheelCanvas" width="800" height="800"></canvas>
+                
+                <!-- Center Hub -->
+                <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[15%] h-[15%] bg-white dark:bg-white rounded-full shadow-xl flex items-center justify-center z-10 border-4 border-slate-100 dark:border-slate-200">
+                    <i class="fas fa-star text-yellow-500 text-xl md:text-2xl"></i>
+                </div>
+            </div>
+
+            <button onclick="spin()" id="spinBtn" class="group relative px-12 py-5 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full font-bold text-2xl text-white shadow-xl hover:shadow-blue-500/50 hover:scale-105 transition-all duration-200 active:scale-95 border border-white/20 z-20">
+                <span class="mr-2" data-key="spinBtn">LANCER</span> <i class="fas fa-play text-sm group-hover:animate-pulse"></i>
+                <div class="absolute inset-0 rounded-full ring-2 ring-white/20 group-hover:ring-white/40 animate-ping opacity-20"></div>
+            </button>
+        </div>
+    </main>
+
+    <!-- SEO & Info Section (With Import Guide) -->
+    <section class="w-full max-w-4xl mt-8 mb-20 z-10 px-4">
+        <article class="glass-panel p-6 rounded-2xl prose dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 text-sm">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Info Générale -->
+                <div>
+                    <h2 class="text-xl font-bold mb-4 text-blue-600 dark:text-blue-400" data-key="seoTitle">Pourquoi utiliser la Roulette Agile ?</h2>
+                    <div class="space-y-4">
+                        <p data-key="seoText1">Fini les silences gênants. Notre roue aléatoire apporte une touche ludique et équitable à vos cérémonies Scrum.</p>
+                        <p data-key="seoText2">Utilisez l'outil pour désigner le facilitateur de la prochaine rétro. Compatible Outlook/Gmail.</p>
+                    </div>
+                </div>
+
+                <!-- Guide d'import -->
+                <div class="bg-slate-100 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <h3 class="text-lg font-bold mb-3 flex items-center text-purple-600 dark:text-purple-400">
+                        <i class="fas fa-lightbulb mr-2 text-yellow-500"></i>
+                        <span data-key="importTitle">Astuce : Comment importer ?</span>
+                    </h3>
+                    <ul class="space-y-3 text-xs md:text-sm list-none pl-0">
+                        <li class="flex items-start">
+                            <i class="fab fa-google text-red-500 mt-1 mr-2 w-4"></i>
+                            <div>
+                                <strong class="block text-slate-700 dark:text-slate-200">Google Agenda</strong>
+                                <span class="text-slate-500 dark:text-slate-400">Ouvrez l'événement > Sélectionnez la liste des invités à droite (Ctrl+A) > Copiez (Ctrl+C).</span>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fab fa-microsoft text-blue-500 mt-1 mr-2 w-4"></i>
+                            <div>
+                                <strong class="block text-slate-700 dark:text-slate-200">Outlook / Teams</strong>
+                                <span class="text-slate-500 dark:text-slate-400">Ouvrez l'"Assistant Planification" ou la liste de suivi > Sélectionnez les noms en colonne > Copiez.</span>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-file-excel text-green-500 mt-1 mr-2 w-4"></i>
+                            <div>
+                                <strong class="block text-slate-700 dark:text-slate-200">Excel / Sheets</strong>
+                                <span class="text-slate-500 dark:text-slate-400">Copiez simplement la colonne contenant les Prénoms/Noms.</span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+        </article>
+    </section>
+
+    <!-- Footer -->
+    <footer class="w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur border-t border-slate-200 dark:border-slate-800 py-4 mt-auto z-10 text-center text-slate-500 dark:text-slate-400 text-xs">
+        <p>&copy; 2024 Agile Wheel Tool.</p>
+    </footer>
+
+    <!-- Winner Modal Overlay -->
+    <div id="winnerModal" class="fixed inset-0 z-50 flex items-center justify-center hidden px-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-md" onclick="closeModal()"></div>
+        <div class="winner-modal relative p-8 rounded-3xl text-center max-w-sm w-full shadow-2xl border border-white/10 bg-slate-900">
+            <div class="w-24 h-24 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-full mx-auto flex items-center justify-center mb-6 shadow-lg animate-bounce ring-4 ring-yellow-500/30">
+                <i class="fas fa-trophy text-4xl text-white"></i>
+            </div>
+            
+            <h3 class="text-slate-400 uppercase tracking-widest text-xs font-bold mb-3" id="modalContext">C'est parti pour le Daily</h3>
+            <h2 id="winnerName" class="text-5xl md:text-6xl font-extrabold mb-8 break-words bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 via-orange-400 to-red-500 animate-pulse drop-shadow-sm leading-tight p-1">Prénom</h2>
+            
+            <button onclick="closeModal()" class="w-full py-4 bg-white/10 hover:bg-white/20 rounded-xl text-white font-bold transition-colors border border-white/5">
+                <span data-key="closeBtn">Fermer</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- SHARE & FAVORITES ---
+        function shareApp() {
+            if (navigator.share) {
+                navigator.share({
+                    title: document.title,
+                    text: 'Découvre cet outil de Roulette Agile génial pour tes Dailys !',
+                    url: window.location.href
+                }).catch(console.error);
+            } else {
+                navigator.clipboard.writeText(window.location.href);
+                showToast('Lien copié dans le presse-papier !');
+            }
+        }
+
+        function addToFavorites() {
+            // Détection basique pour le message
+            const isMac = navigator.userAgent.match(/Mac/i);
+            const shortcut = isMac ? 'Cmd + D' : 'Ctrl + D';
+            showToast('Appuyez sur ' + shortcut + ' pour ajouter aux favoris');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toastNotification');
+            const msgSpan = document.getElementById('toastMessage');
+            msgSpan.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3500);
+        }
+
+        // --- MOBILE MENU & GESTURES ---
+        const sidebar = document.getElementById('configSidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        function toggleMenu() {
+            const isClosed = sidebar.classList.contains('-translate-x-full');
+            if (isClosed) openMenu();
+            else closeMenu();
+        }
+
+        function openMenu() {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+            setTimeout(() => overlay.classList.add('active'), 10);
+        }
+
+        function closeMenu() {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.remove('active');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        }
+
+        function closeMenuIfMobile() {
+            if (window.innerWidth < 1024) { 
+                closeMenu();
+            }
+        }
+
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, {passive: true});
+
+        document.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        }, {passive: true});
+
+        function handleSwipe() {
+            const threshold = 50; 
+            const swipeDistance = touchEndX - touchStartX;
+            
+            if (swipeDistance > threshold && touchStartX < 50) {
+                openMenu();
+            }
+            
+            if (swipeDistance < -threshold && !sidebar.classList.contains('-translate-x-full')) {
+                closeMenu();
+            }
+        }
+
+        // --- INTERNATIONALIZATION (i18n) ---
+        const translations = {
+            fr: {
+                dailyTitle: "Daily Meeting",
+                dailySub: "Qui va prendre la parole ?",
+                retroTitle: "Rétrospective",
+                retroSub: "Qui anime la séance ?",
+                btnDaily: "Daily",
+                btnRetro: "Rétro",
+                participantsTitle: "Participants",
+                inputLabel: "Collez la liste :",
+                updateBtn: "Mettre à jour",
+                countReady: "participant(s) prêt(s)",
+                spinBtn: "LANCER",
+                modalDaily: "ANIMATEUR DU DAILY",
+                modalRetro: "FACILITATEUR RÉTRO",
+                closeBtn: "Fermer",
+                placeholder: "Exemple :\nBenjamin QUEHEN <benjamin@dalkia.fr>...",
+                seoTitle: "Pourquoi utiliser la Roulette Agile ?",
+                seoText1: "Fini les silences gênants. Notre roue aléatoire apporte une touche ludique.",
+                seoText2: "Utilisez l'outil pour désigner le facilitateur de la prochaine rétro.",
+                importTitle: "Astuce : Comment importer ?"
+            },
+            en: {
+                dailyTitle: "Daily Standup",
+                dailySub: "Who's speaking next?",
+                retroTitle: "Retrospective",
+                retroSub: "Who is facilitating?",
+                btnDaily: "Daily",
+                btnRetro: "Retro",
+                participantsTitle: "Participants",
+                inputLabel: "Paste list:",
+                updateBtn: "Update List",
+                countReady: "participant(s) ready",
+                spinBtn: "SPIN",
+                modalDaily: "DAILY LEADER",
+                modalRetro: "RETRO FACILITATOR",
+                closeBtn: "Close",
+                placeholder: "Example:\nJohn DOE <john@company.com>...",
+                seoTitle: "Why use the Agile Wheel?",
+                seoText1: "No more awkward silences. Our random wheel adds a fun touch.",
+                seoText2: "Use the tool to pick the facilitator for the next retro.",
+                importTitle: "Tip: How to import?"
+            },
+            es: {
+                dailyTitle: "Reunión Diaria",
+                dailySub: "¿Quién habla ahora?",
+                retroTitle: "Retrospectiva",
+                retroSub: "¿Quién facilita la sesión?",
+                btnDaily: "Diaria",
+                btnRetro: "Retro",
+                participantsTitle: "Participantes",
+                inputLabel: "Pegar lista:",
+                updateBtn: "Actualizar",
+                countReady: "participante(s) listo(s)",
+                spinBtn: "GIRAR",
+                modalDaily: "LÍDER DE LA DIARIA",
+                modalRetro: "FACILITADOR RETRO",
+                closeBtn: "Cerrar",
+                placeholder: "Ejemplo:\nJuan PEREZ <juan@empresa.com>...",
+                seoTitle: "¿Por qué usar la Ruleta Ágil?",
+                seoText1: "Se acabaron los silencios incómodos. Nuestra rueda añade un toque divertido.",
+                seoText2: "Úsala para elegir al facilitador de la próxima retro.",
+                importTitle: "Consejo: ¿Cómo importar?"
+            },
+             de: {
+                dailyTitle: "Daily Scrum",
+                dailySub: "Wer spricht als nächstes?",
+                retroTitle: "Retrospektive",
+                retroSub: "Wer moderiert?",
+                btnDaily: "Daily",
+                btnRetro: "Retro",
+                participantsTitle: "Teilnehmer",
+                inputLabel: "Liste einfügen:",
+                updateBtn: "Aktualisieren",
+                countReady: "Teilnehmer bereit",
+                spinBtn: "DREHEN",
+                modalDaily: "DAILY MODERATOR",
+                modalRetro: "RETRO MODERATOR",
+                closeBtn: "Schließen",
+                placeholder: "Beispiel:\nHans MUELLER <hans@firma.de>...",
+                seoTitle: "Warum das Agile Wheel nutzen?",
+                seoText1: "Keine unangenehme Stille mehr. Unser Zufallsrad bringt Spaß.",
+                seoText2: "Nutzen Sie das Tool, um den Moderator zu bestimmen.",
+                importTitle: "Tipp: Wie importieren?"
+            },
+            jp: {
+                dailyTitle: "朝会 (Daily Scrum)",
+                dailySub: "次は誰ですか？",
+                retroTitle: "振り返り (Retrospective)",
+                retroSub: "誰が進行しますか？",
+                btnDaily: "朝会",
+                btnRetro: "振り返り",
+                participantsTitle: "参加者",
+                inputLabel: "リストを貼り付け:",
+                updateBtn: "更新",
+                countReady: "名の参加者",
+                spinBtn: "スタート",
+                modalDaily: "朝会のリーダー",
+                modalRetro: "振り返りの進行役",
+                closeBtn: "閉じる",
+                placeholder: "例：\n田中 太郎 <tanaka@company.jp>...",
+                seoTitle: "アジャイル・ルーレットを使う理由",
+                seoText1: "気まずい沈黙はもうありません。ランダムホイールが楽しさを加えます。",
+                seoText2: "次回の振り返りのファシリテーターを決めるのに最適です。",
+                importTitle: "ヒント：インポート方法は？"
+            },
+            cn: {
+                dailyTitle: "每日站会",
+                dailySub: "接下来谁发言？",
+                retroTitle: "回顾会",
+                retroSub: "谁来主持？",
+                btnDaily: "站会",
+                btnRetro: "回顾",
+                participantsTitle: "参与者",
+                inputLabel: "粘贴列表:",
+                updateBtn: "更新列表",
+                countReady: "位参与者就绪",
+                spinBtn: "旋转",
+                modalDaily: "站会主持人",
+                modalRetro: "回顾会主持人",
+                closeBtn: "关闭",
+                placeholder: "例如：\n王伟 <wang@company.cn>...",
+                seoTitle: "为什么使用敏捷轮盘？",
+                seoText1: "不再有尴尬的沉默。我们的随机轮盘增添了乐趣。",
+                seoText2: "使用该工具选择下一次回顾的主持人。",
+                importTitle: "提示：如何导入？"
+            }
+        };
+
+        let currentLang = 'fr';
+        let currentMode = 'daily';
+        let participants = [];
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            const t = translations[lang] || translations['fr'];
+
+            document.getElementById('inputLabel').textContent = t.inputLabel;
+            document.getElementById('emailInput').placeholder = t.placeholder;
+            
+            document.querySelectorAll('[data-key]').forEach(el => {
+                const key = el.getAttribute('data-key');
+                if (t[key]) el.textContent = t[key];
+            });
+
+            updateModeTexts();
+            updateParticipants(); 
+        }
+
+        function updateModeTexts() {
+            const t = translations[currentLang] || translations['fr'];
+            const title = document.getElementById('mainTitle');
+            const subTitle = document.getElementById('subTitle');
+            const modalContext = document.getElementById('modalContext');
+
+            if (currentMode === 'daily') {
+                title.textContent = t.dailyTitle;
+                subTitle.textContent = t.dailySub;
+                modalContext.textContent = t.modalDaily;
+            } else {
+                title.textContent = t.retroTitle;
+                subTitle.textContent = t.retroSub;
+                modalContext.textContent = t.modalRetro;
+            }
+        }
+
+        // --- THEME & AUDIO ---
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                icon.className = 'fas fa-sun text-yellow-500';
+            } else {
+                html.classList.add('dark');
+                icon.className = 'fas fa-moon';
+            }
+            drawWheel(); 
+        }
+
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleSound() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('soundIcon');
+            if (isMuted) {
+                icon.className = "fas fa-volume-mute text-red-400";
+            } else {
+                icon.className = "fas fa-volume-up";
+                initAudio();
+                playTick(0.1); 
+            }
+        }
+
+        function playTick(volume = 0.05) {
+            if (isMuted || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.05);
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playRetroSound() {
+            if (isMuted || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playWinSound() {
+            if (isMuted || !audioCtx) return;
+            const notes = [392.00, 523.25, 659.25, 783.99]; 
+            const now = audioCtx.currentTime;
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'square';
+                osc.frequency.value = freq;
+                const startTime = now + (i * 0.1);
+                const duration = 0.2;
+                gain.gain.setValueAtTime(0, startTime);
+                gain.gain.linearRampToValueAtTime(0.1, startTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            });
+            setTimeout(() => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'triangle';
+                osc.frequency.value = 1046.50; 
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.8);
+            }, 400);
+        }
+
+        // --- CANVAS SETUP ---
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width; 
+        const height = canvas.height;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const radius = width / 2 - 20; 
+
+        let currentRotation = 0;
+        let lastRotation = 0; 
+        let isSpinning = false;
+        let spinSpeed = 0;
+        let deceleration = 0.985;
+
+        const colors = [
+            '#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', 
+            '#6366f1', '#14b8a6', '#f43f5e', '#d946ef', '#0ea5e9'
+        ];
+
+        window.onload = () => {
+            updateParticipants();
+            animate();
+            resizeFireworksCanvas();
+            changeLanguage('fr');
+        };
+
+        window.addEventListener('resize', () => {
+            resizeFireworksCanvas();
+        });
+
+        // --- APP LOGIC ---
+
+        function setMode(mode) {
+            initAudio();
+            playRetroSound();
+            currentMode = mode;
+            updateModeTexts();
+            
+            const btnDaily = document.getElementById('btnDaily');
+            const btnRetro = document.getElementById('btnRetro');
+            const title = document.getElementById('mainTitle');
+
+            if (mode === 'daily') {
+                title.classList.remove('from-purple-600', 'to-pink-600', 'dark:from-purple-400', 'dark:to-pink-500');
+                title.classList.add('from-blue-600', 'to-purple-600', 'dark:from-blue-400', 'dark:to-purple-500');
+                
+                btnDaily.className = "px-5 py-2 rounded-lg text-sm font-semibold transition-all bg-blue-600 text-white shadow-md";
+                btnRetro.className = "px-5 py-2 rounded-lg text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all";
+            } else {
+                title.classList.remove('from-blue-600', 'to-purple-600', 'dark:from-blue-400', 'dark:to-purple-500');
+                title.classList.add('from-purple-600', 'to-pink-600', 'dark:from-purple-400', 'dark:to-pink-500');
+
+                btnRetro.className = "px-5 py-2 rounded-lg text-sm font-semibold transition-all bg-purple-600 text-white shadow-md";
+                btnDaily.className = "px-5 py-2 rounded-lg text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all";
+            }
+        }
+
+        function capitalize(str) {
+            if (!str) return '';
+            return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+        }
+
+        function updateParticipants() {
+            let rawText = document.getElementById('emailInput').value.trim();
+            if (rawText.startsWith('(') && rawText.endsWith(')')) {
+                rawText = rawText.substring(1, rawText.length - 1);
+            }
+            const rawEntries = rawText.split(/[,;\n]+/).filter(line => line.trim() !== '');
+
+            let tempParticipants = rawEntries.map(entry => {
+                entry = entry.trim();
+                let firstName = "";
+                let lastNameInitial = "";
+                if (entry.includes('<')) {
+                    const namePart = entry.split('<')[0].trim();
+                    const nameWords = namePart.split(/\s+/);
+                    if (nameWords.length > 0) {
+                        firstName = capitalize(nameWords[0]);
+                        if (nameWords.length > 1) {
+                            lastNameInitial = nameWords[nameWords.length - 1].charAt(0).toUpperCase();
+                        }
+                    }
+                } else if (entry.includes('@')) {
+                    let rawName = entry.split('@')[0];
+                    let parts = rawName.split(/[._-]/);
+                    firstName = capitalize(parts[0]);
+                    if (parts.length > 1) {
+                        lastNameInitial = parts[1].charAt(0).toUpperCase();
+                    }
+                } else {
+                    firstName = capitalize(entry);
+                }
+                return { firstName, lastNameInitial };
+            });
+
+            const nameCounts = {};
+            tempParticipants.forEach(p => {
+                nameCounts[p.firstName] = (nameCounts[p.firstName] || 0) + 1;
+            });
+
+            participants = tempParticipants.map(p => {
+                if (nameCounts[p.firstName] > 1 && p.lastNameInitial) {
+                    return `${p.firstName} ${p.lastNameInitial}.`;
+                }
+                return p.firstName;
+            });
+            
+            if (participants.length === 0) participants = ['?'];
+
+            const t = translations[currentLang] || translations['fr'];
+            document.getElementById('countDisplay').innerText = `${participants.length} ${t.countReady}`;
+            drawWheel();
+        }
+
+        function clearList() {
+            document.getElementById('emailInput').value = '';
+            updateParticipants();
+        }
+
+        function drawWheel() {
+            if (participants.length === 0) return;
+            const sliceAngle = (2 * Math.PI) / participants.length;
+            ctx.clearRect(0, 0, width, height);
+
+            participants.forEach((name, i) => {
+                const angle = currentRotation + (i * sliceAngle);
+                
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                ctx.closePath();
+
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                
+                ctx.strokeStyle = document.documentElement.classList.contains('dark') ? "#1e293b" : "#ffffff";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sliceAngle / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "white";
+                let fontSize = 32;
+                if (participants.length > 10) fontSize = 24;
+                if (participants.length > 20) fontSize = 16;
+                
+                ctx.font = `bold ${fontSize}px 'Poppins', sans-serif`;
+                ctx.shadowColor = "rgba(0,0,0,0.5)";
+                ctx.shadowBlur = 4;
+                ctx.fillText(name, radius - 40, 10);
+                ctx.restore();
+            });
+        }
+
+        function spin() {
+            if (isSpinning) return;
+            if (participants.length < 2 && participants[0] === '?') return;
+
+            initAudio(); 
+            isSpinning = true;
+            document.getElementById('spinBtn').classList.add('opacity-50', 'cursor-not-allowed');
+            spinSpeed = Math.random() * 0.4 + 0.4;
+            lastRotation = currentRotation; 
+            requestAnimationFrame(spinLoop);
+        }
+
+        function spinLoop() {
+            if (!isSpinning) return;
+            currentRotation += spinSpeed;
+            
+            const sliceAngle = (2 * Math.PI) / participants.length;
+            const currentSegment = Math.floor(currentRotation / sliceAngle);
+            const lastSegment = Math.floor(lastRotation / sliceAngle);
+            
+            if (currentSegment > lastSegment) {
+                const vol = Math.min(spinSpeed * 2, 0.2); 
+                playTick(vol);
+            }
+            lastRotation = currentRotation;
+            spinSpeed *= deceleration;
+            drawWheel();
+
+            if (spinSpeed < 0.002) {
+                isSpinning = false;
+                determineWinner();
+                document.getElementById('spinBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                requestAnimationFrame(spinLoop);
+            }
+        }
+
+        function determineWinner() {
+            const sliceAngle = (2 * Math.PI) / participants.length;
+            const normalizedRotation = currentRotation % (2 * Math.PI);
+            const pointerAngle = 1.5 * Math.PI; 
+            let hitAngle = pointerAngle - normalizedRotation;
+            while (hitAngle < 0) hitAngle += 2 * Math.PI;
+            while (hitAngle >= 2 * Math.PI) hitAngle -= 2 * Math.PI;
+            const index = Math.floor(hitAngle / sliceAngle);
+            const winner = participants[index];
+            showWinner(winner);
+        }
+
+        function showWinner(name) {
+            playWinSound(); 
+            const modal = document.getElementById('winnerModal');
+            document.getElementById('winnerName').innerText = name;
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('active');
+                modal.querySelector('.winner-modal').classList.add('active');
+                launchFireworks();
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('winnerModal');
+            modal.querySelector('.winner-modal').classList.remove('active');
+            modal.classList.remove('active');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                particles = [];
+            }, 300);
+        }
+
+        // --- FIREWORKS ---
+        const fwCanvas = document.getElementById('fireworksCanvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeFireworksCanvas() {
+            fwCanvas.width = window.innerWidth;
+            fwCanvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.015 + 0.015;
+                this.gravity = 0.1;
+            }
+            update() {
+                this.vx *= 0.95;
+                this.vy *= 0.95;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function launchFireworks() {
+            const colors = ['#ff0', '#f0f', '#0ff', '#0f0', '#f00'];
+            let bursts = 0;
+            const interval = setInterval(() => {
+                if (document.getElementById('winnerModal').classList.contains('hidden')) {
+                    clearInterval(interval);
+                    return;
+                }
+                const x = Math.random() * fwCanvas.width;
+                const y = Math.random() * (fwCanvas.height / 2);
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                for (let i = 0; i < 40; i++) particles.push(new Particle(x, y, color));
+                bursts++;
+                if (bursts > 10) clearInterval(interval);
+            }, 300);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+            if (particles.length > 0) {
+                particles.forEach((p, index) => {
+                    p.update();
+                    p.draw(fwCtx);
+                    if (p.alpha <= 0) particles.splice(index, 1);
+                });
+            }
+        }
+    </script>
+</body>
+</html>

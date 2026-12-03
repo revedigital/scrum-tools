@@ -8,6 +8,7 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
     hmr: process.env.DISABLE_HMR !== 'true',
+    ...(process.env.TOOLS_API_PROXY ? { proxy: { '/api': { target: process.env.TOOLS_API_PROXY, changeOrigin: false } } } : {}),
   },
   preview: {
     host: '0.0.0.0',

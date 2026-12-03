@@ -2,7 +2,7 @@
 const params = new URLSearchParams(location.search);
 const appRequested = params.get('app') === '1' || params.has('tool');
 const rouletteMode = params.get('roulette');
-const pokerRequested = params.get('poker') !== null;
+const pokerRequested = params.get('poker') !== null || /^\/p\/[A-F0-9]{12}$/.test(location.pathname);
 
 if (appRequested) {
   const landing = document.querySelector('#landing');
@@ -31,7 +31,7 @@ if (appRequested) {
   rouletteRoot.append(loading);
   import('./roulette.js')
     .then(({ mountRoulette }) => {
-      mountRoulette(rouletteRoot, rouletteMode === 'retro' ? 'retro' : 'daily');
+      return mountRoulette(rouletteRoot, rouletteMode === 'retro' ? 'retro' : 'daily');
     })
     .catch(() => {
       loading.textContent = 'La roulette est momentanément indisponible. ';

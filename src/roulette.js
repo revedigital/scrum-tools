@@ -1,4 +1,5 @@
 import './roulette.css';
+import { currentAccount, toolRequest } from './tools-client.js';
 import {
   DEFAULT_PARTICIPANTS_TEXT,
   SPIN_EASING_CSS,
@@ -136,26 +137,36 @@ function createAudioEngine() {
   };
 }
 
-export function mountRoulette(rootElement, initialMode = 'daily') {
+export async function mountRoulette(rootElement, initialMode = 'daily') {
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('roulette');
   const startMode =
     urlMode === 'retro' || initialMode === 'retro' ? 'retro' : 'daily';
 
-  const savedRaw = readStorage(STORAGE.raw, DEFAULT_PARTICIPANTS_TEXT);
+  // Migrate only the history entries whose original ceremony is known.
+  let account = await currentAccount(), accountReady = false, saveQueue = Promise.resolve();
+  const modeKey=(key,mode)=>key+':'+mode+':'+(account?account.uid:'guest');
+  function readMode(key,mode,fallback){return readStorage(modeKey(key,mode),fallback);}
+  function writeMode(key,value){writeStorage(modeKey(key,state.mode),value);if(account&&accountReady)queueSave();}
+  const legacyHistory=readStorage(STORAGE.history,[]);
+  for(const mode of ['daily','retro']){
+    const k=STORAGE.history+':'+mode+':guest';
+    if(readStorage(k,null)===null)writeStorage(k,Array.isArray(legacyHistory)?legacyHistory.filter(h=>h.mode===mode).slice(0,15):[]);
+  }
+  const savedRaw = readMode(STORAGE.raw,startMode,account?DEFAULT_PARTICIPANTS_TEXT:readStorage(STORAGE.raw,DEFAULT_PARTICIPANTS_TEXT));
   const state = {
     mode: startMode,
     lang: TRANSLATIONS[readStorage(STORAGE.lang, 'fr')]
       ? readStorage(STORAGE.lang, 'fr')
       : 'fr',
     muted: Boolean(readStorage(STORAGE.muted, false)),
-    elimination: Boolean(readStorage(STORAGE.elimination, true)),
+    elimination: Boolean(readMode(STORAGE.elimination,startMode,true)),
     rawText: typeof savedRaw === 'string' ? savedRaw : DEFAULT_PARTICIPANTS_TEXT,
     participants: [],
-    doneKeys: new Set(readStorage(STORAGE.done, [])),
-    absentKeys: new Set(readStorage(STORAGE.absent, [])),
-    history: Array.isArray(readStorage(STORAGE.history, []))
-      ? readStorage(STORAGE.history, [])
+    doneKeys: new Set(readMode(STORAGE.done,startMode,[])),
+    absentKeys: new Set(readMode(STORAGE.absent,startMode,[])),
+    history: Array.isArray(readMode(STORAGE.history,startMode,[]))
+      ? readMode(STORAGE.history,startMode,[])
       : [],
     rotation: 0,
     isSpinning: false,
@@ -241,10 +252,13 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
 
   const portalLink = document.createElement('a');
   portalLink.className = 'rl-icon-btn rl-hide-sm';
-  portalLink.href = '/?app=1';
+  portalLink.href = '/?app=1&return='+encodeURIComponent('/?roulette='+state.mode);
   portalLink.style.textDecoration = 'none';
 
-  controls.append(langSelect, soundBtn, shareBtn, portalLink);
+  const copyRosterBtn=document.createElement('button');
+  copyRosterBtn.type='button';copyRosterBtn.className='rl-icon-btn';copyRosterBtn.textContent='Copier la liste';copyRosterBtn.title='Copier uniquement les noms affichés, sans adresses email';
+  copyRosterBtn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.participants.map(p=>p.label).join('\n'));showToast('Liste copiée, sans adresses email.');}catch{showToast('Copie impossible.');}});
+  controls.append(langSelect, soundBtn, shareBtn, copyRosterBtn, portalLink);
   headerInner.append(headerLeft, controls);
   header.append(headerInner);
 
@@ -787,7 +801,8 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     pointerPoly.setAttribute('fill', state.mode === 'retro' ? '#32d9f4' : '#ff853b');
 
     backLink.textContent = `← ${tr.backHome}`;
-    portalLink.textContent = tr.openPortal;
+    portalLink.textContent = account?'Mon compte':tr.openPortal;
+    portalLink.href=account?'/?app=1':'/?app=1&return='+encodeURIComponent('/?roulette='+state.mode);
 
     soundBtn.replaceChildren(
       svgIcon(state.muted ? ICONS.soundOff : ICONS.soundOn, 15),
@@ -892,13 +907,13 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
         if (state.isSpinning) return;
         if (state.doneKeys.has(person.key)) {
           state.doneKeys.delete(person.key);
-          writeStorage(STORAGE.done, [...state.doneKeys]);
+          writeMode(STORAGE.done, [...state.doneKeys]);
         } else if (state.absentKeys.has(person.key)) {
           state.absentKeys.delete(person.key);
-          writeStorage(STORAGE.absent, [...state.absentKeys]);
+          writeMode(STORAGE.absent, [...state.absentKeys]);
         } else {
           state.absentKeys.add(person.key);
-          writeStorage(STORAGE.absent, [...state.absentKeys]);
+          writeMode(STORAGE.absent, [...state.absentKeys]);
         }
         renderUI();
       });
@@ -925,7 +940,8 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
       const meta = document.createElement('span');
       meta.className = 'roulette-history-meta';
       const modeLabel = entry.mode === 'retro' ? tr.modeRetro : tr.modeDaily;
-      meta.textContent = `${modeLabel} · ${entry.time}`;
+      const date=typeof entry.time==='string'&&entry.time.includes('T')?new Date(entry.time):null;
+      meta.textContent = `${modeLabel} · ${date&&!Number.isNaN(date.getTime())?date.toLocaleString(state.lang==='zh'?'zh-CN':state.lang==='ja'?'ja-JP':state.lang,{dateStyle:'short',timeStyle:'short'}):entry.time}`;
 
       li.append(name, meta);
       historyList.append(li);
@@ -955,14 +971,12 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     modalExcludeBtn.hidden = !state.elimination;
 
     const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
+    const timeStr = now.toISOString();
     state.history = [
       { name: winner.label, mode: state.mode, time: timeStr },
       ...state.history,
     ].slice(0, 15);
-    writeStorage(STORAGE.history, state.history);
+    writeMode(STORAGE.history, state.history);
 
     renderUI();
     audio.win(state.muted);
@@ -978,7 +992,7 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
   function closeWinnerModal(excludeWinner = false) {
     if (excludeWinner && state.currentWinner) {
       state.doneKeys.add(state.currentWinner.key);
-      writeStorage(STORAGE.done, [...state.doneKeys]);
+      writeMode(STORAGE.done, [...state.doneKeys]);
     }
     state.currentWinner = null;
     modalBackdrop.hidden = true;
@@ -997,6 +1011,7 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
   }
 
   function spin() {
+    if(!modalBackdrop.hidden)return;
     const active = getActiveParticipants();
     if (state.isSpinning || active.length === 0) return;
 
@@ -1036,7 +1051,6 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
       if (settled) return;
       settled = true;
       state.rotation = targetRotation;
-      state.isSpinning = false;
       wheelCanvas.classList.remove('is-spinning');
       wheelWrap.dataset.spinning = 'false';
       wheelWrap.dataset.landed = 'true';
@@ -1044,6 +1058,7 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
       const winnerIdx = pickWinnerIndex(state.rotation, active.length);
       const winner = active[winnerIdx] || active[0];
       window.setTimeout(() => {
+        state.isSpinning=false;
         openWinnerModal(winner);
       }, reducedMotion ? 40 : 220);
     }
@@ -1074,22 +1089,34 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     window.requestAnimationFrame(trackTicks);
   }
 
+  function snapshot(){return {raw:state.rawText,history:state.history,done:[...state.doneKeys],absent:[...state.absentKeys],elimination:state.elimination};}
+  function queueSave(){
+    const mode=state.mode,user=account,data=snapshot();
+    saveQueue=saveQueue.catch(()=>{}).then(()=>toolRequest('/api/roulette/'+mode,{method:'PUT',user,body:data})).catch(()=>showToast('Sauvegarde serveur impossible. Vos données restent sur cet appareil.'));
+  }
+  function applyMode(data){
+    state.rawText=typeof data.raw==='string'?data.raw:DEFAULT_PARTICIPANTS_TEXT;
+    state.participants=parseParticipants(state.rawText);state.doneKeys=new Set(data.done||[]);state.absentKeys=new Set(data.absent||[]);
+    state.history=Array.isArray(data.history)?data.history:[];state.elimination=data.elimination!==false;state.rotation=0;
+    textarea.value=state.rawText;renderUI();
+  }
+  function localMode(mode){return {raw:readMode(STORAGE.raw,mode,account?DEFAULT_PARTICIPANTS_TEXT:readStorage(STORAGE.raw,DEFAULT_PARTICIPANTS_TEXT)),done:readMode(STORAGE.done,mode,[]),absent:readMode(STORAGE.absent,mode,[]),history:readMode(STORAGE.history,mode,[]),elimination:readMode(STORAGE.elimination,mode,true)};}
+  async function loadAccountMode(mode){
+    accountReady=false;const user=account;wrapper.inert=true;
+    try{await saveQueue;const {data}=await toolRequest('/api/roulette/'+mode,{user});if(state.mode!==mode||account!==user)return;
+      if(data){applyMode(data);for(const k of ['raw','done','absent','history','elimination'])writeStorage(modeKey(STORAGE[k],mode),data[k]);}
+      accountReady=true;
+      if(!data){const guestRaw=readStorage(STORAGE.raw+':'+mode+':guest',readStorage(STORAGE.raw,null));if(guestRaw&&guestRaw!==state.rawText&&window.confirm('Importer votre liste locale dans votre compte ?')){state.rawText=guestRaw;state.participants=parseParticipants(guestRaw);textarea.value=guestRaw;writeMode(STORAGE.raw,guestRaw);renderUI();}}
+    }catch{showToast('Synchronisation indisponible. Mode local conservé.');}finally{wrapper.inert=false;}
+  }
+  async function switchMode(mode){
+    if(state.mode===mode||state.isSpinning||!modalBackdrop.hidden)return;
+    accountReady=false;state.mode=mode;applyMode(localMode(mode));audio.switchMode(state.muted);syncUrlMode();
+    if(account)await loadAccountMode(mode);
+  }
   // Event bindings
-  btnDaily.addEventListener('click', () => {
-    if (state.mode === 'daily') return;
-    state.mode = 'daily';
-    audio.switchMode(state.muted);
-    syncUrlMode();
-    renderUI();
-  });
-
-  btnRetro.addEventListener('click', () => {
-    if (state.mode === 'retro') return;
-    state.mode = 'retro';
-    audio.switchMode(state.muted);
-    syncUrlMode();
-    renderUI();
-  });
+  btnDaily.addEventListener('click',()=>void switchMode('daily'));
+  btnRetro.addEventListener('click',()=>void switchMode('retro'));
 
   langSelect.addEventListener('change', () => {
     state.lang = langSelect.value;
@@ -1120,7 +1147,7 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {
-      // Clipboard may be restricted in headless contexts
+      showToast('Copie impossible. Copiez le lien dans la barre d’adresse.');return;
     }
     showToast(t().shareCopied);
   });
@@ -1132,9 +1159,9 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     const validKeys = new Set(state.participants.map((p) => p.key));
     state.doneKeys = new Set([...state.doneKeys].filter((k) => validKeys.has(k)));
     state.absentKeys = new Set([...state.absentKeys].filter((k) => validKeys.has(k)));
-    writeStorage(STORAGE.raw, state.rawText);
-    writeStorage(STORAGE.done, [...state.doneKeys]);
-    writeStorage(STORAGE.absent, [...state.absentKeys]);
+    writeMode(STORAGE.raw, state.rawText);
+    writeMode(STORAGE.done, [...state.doneKeys]);
+    writeMode(STORAGE.absent, [...state.absentKeys]);
     renderUI();
   });
 
@@ -1151,29 +1178,29 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
     state.participants = [];
     state.doneKeys.clear();
     state.absentKeys.clear();
-    writeStorage(STORAGE.raw, '');
-    writeStorage(STORAGE.done, []);
-    writeStorage(STORAGE.absent, []);
+    writeMode(STORAGE.raw, '');
+    writeMode(STORAGE.done, []);
+    writeMode(STORAGE.absent, []);
     renderUI();
   });
 
   elimInput.addEventListener('change', () => {
     state.elimination = elimInput.checked;
-    writeStorage(STORAGE.elimination, state.elimination);
+    writeMode(STORAGE.elimination, state.elimination);
     renderUI();
   });
 
   resetRoundBtn.addEventListener('click', () => {
     state.doneKeys.clear();
     state.absentKeys.clear();
-    writeStorage(STORAGE.done, []);
-    writeStorage(STORAGE.absent, []);
+    writeMode(STORAGE.done, []);
+    writeMode(STORAGE.absent, []);
     renderUI();
   });
 
   clearHistoryBtn.addEventListener('click', () => {
     state.history = [];
-    writeStorage(STORAGE.history, []);
+    writeMode(STORAGE.history, []);
     renderUI();
   });
 
@@ -1218,4 +1245,5 @@ export function mountRoulette(rootElement, initialMode = 'daily') {
   });
 
   renderUI();
+  if(account)await loadAccountMode(state.mode);
 }
